@@ -49,6 +49,7 @@ export const NAV_BY_ROLE: Record<UserRole, NavSection[]> = {
         { label: "Saved Jobs", path: "/candidate/saved-jobs", icon: Bookmark },
         { label: "Applications", path: "/candidate/applications", icon: FileText },
         { label: "Interviews", path: "/candidate/interviews", icon: CalendarClock },
+        { label: "Offers", path: "/candidate/offers", icon: HeartHandshake },
         { label: "Messages", path: "/candidate/messages", icon: MessageSquare },
       ],
     },

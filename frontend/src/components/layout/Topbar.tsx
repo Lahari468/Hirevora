@@ -1,19 +1,56 @@
-import { Bell, Menu, Search, LogOut, Settings } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Bell, Menu, LogOut, Settings } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Dropdown } from "../ui/Dropdown.js";
-import { ROLE_HOME_PATH } from "../../navigation/navConfig.js";
+import { notificationService } from "../../services/notificationService.js";
+import type { UserRole } from "../../types/index.js";
 
 interface TopbarProps {
   title?: string;
   onOpenMobileNav: () => void;
-  showSearch?: boolean;
 }
 
-export function Topbar({ title, onOpenMobileNav, showSearch = true }: TopbarProps): JSX.Element {
+const SETTINGS_PATH: Record<UserRole, string> = {
+  CANDIDATE: "/candidate/settings",
+  RECRUITER: "/recruiter/settings",
+  ADMIN: "/admin/settings",
+};
+
+const NOTIFICATIONS_PATH: Record<UserRole, string> = {
+  CANDIDATE: "/candidate/notifications",
+  RECRUITER: "/recruiter/notifications",
+  ADMIN: "/admin/notifications",
+};
+
+export function Topbar({ title, onOpenMobileNav }: TopbarProps): JSX.Element {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    if (!user) {
+      setUnreadCount(0);
+      return;
+    }
+
+    let cancelled = false;
+    notificationService
+      .unreadCount()
+      .then((res) => {
+        if (!cancelled && res.success && res.data) {
+          setUnreadCount(res.data.unreadCount);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setUnreadCount(0);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-surface-border bg-white px-4 sm:px-6">
@@ -28,27 +65,25 @@ export function Topbar({ title, onOpenMobileNav, showSearch = true }: TopbarProp
 
       {title && <h1 className="truncate text-base font-semibold text-navy-900">{title}</h1>}
 
-      {showSearch && (
-        <div className="relative hidden max-w-sm flex-1 sm:block">
-          <Search className="pointer-events-none absolute inset-y-0 left-3 my-auto h-4 w-4 text-navy-400" />
-          <input
-            type="search"
-            placeholder="Search..."
-            aria-label="Search"
-            className="focus-ring h-9 w-full rounded-md border border-surface-border bg-surface-muted pl-9 pr-3 text-sm placeholder:text-navy-400"
-          />
-        </div>
-      )}
-
       <div className="ml-auto flex items-center gap-2">
-        <button
-          type="button"
-          aria-label="Notifications"
-          className="focus-ring relative rounded-md p-2 text-navy-500 hover:bg-surface-muted"
-        >
-          <Bell className="h-4.5 w-4.5" />
-          <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-danger-500" />
-        </button>
+        {user && (
+          <button
+            type="button"
+            onClick={() => navigate(NOTIFICATIONS_PATH[user.role])}
+            aria-label={
+              unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"
+            }
+            className="focus-ring relative rounded-md p-2 text-navy-500 hover:bg-surface-muted"
+          >
+            <Bell className="h-4.5 w-4.5" />
+            {unreadCount > 0 && (
+              <span
+                aria-hidden="true"
+                className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-danger-500"
+              />
+            )}
+          </button>
+        )}
 
         {user && (
           <Dropdown
@@ -64,7 +99,7 @@ export function Topbar({ title, onOpenMobileNav, showSearch = true }: TopbarProp
               {
                 label: "Settings",
                 icon: <Settings className="h-4 w-4" />,
-                onSelect: () => navigate(`${ROLE_HOME_PATH[user.role]}/settings`),
+                onSelect: () => navigate(SETTINGS_PATH[user.role]),
               },
               {
                 label: "Logout",

@@ -12,6 +12,12 @@ async function generatePasswordHash(password: string): Promise<string> {
 }
 
 async function main(): Promise<void> {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "Refusing to run demo seed script in production (NODE_ENV=production)."
+    );
+  }
+
   console.log("🌱 Starting database seed...");
 
   // Clear existing data (in reverse order of dependencies)

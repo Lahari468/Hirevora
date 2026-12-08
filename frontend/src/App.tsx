@@ -32,6 +32,7 @@ import { SavedJobs } from "./pages/candidate/SavedJobs.js";
 import { Applications as CandidateApplications } from "./pages/candidate/Applications.js";
 import { ApplicationDetails as CandidateApplicationDetails } from "./pages/candidate/ApplicationDetails.js";
 import { Interviews as CandidateInterviews } from "./pages/candidate/Interviews.js";
+import { Offers as CandidateOffers } from "./pages/candidate/Offers.js";
 import { CandidateProfilePage } from "./pages/candidate/CandidateProfilePage.js";
 import { ResumePage } from "./pages/candidate/ResumePage.js";
 import { SettingsPage as CandidateSettingsPage } from "./pages/candidate/SettingsPage.js";
@@ -76,6 +77,7 @@ function App(): JSX.Element {
                 <Route path="/candidate/applications" element={<CandidateApplications />} />
                 <Route path="/candidate/applications/:applicationId" element={<CandidateApplicationDetails />} />
                 <Route path="/candidate/interviews" element={<CandidateInterviews />} />
+                <Route path="/candidate/offers" element={<CandidateOffers />} />
                 <Route path="/candidate/messages" element={<MessagesPage />} />
                 <Route path="/candidate/profile" element={<CandidateProfilePage />} />
                 <Route path="/candidate/resume" element={<ResumePage />} />

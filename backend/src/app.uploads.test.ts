@@ -1,35 +1,57 @@
-import { describe, it, expect, vi, beforeAll } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
+import fs from "fs/promises";
+import path from "path";
+import { fileURLToPath } from "url";
 import request from "supertest";
 
 /**
  * Regression test for the Phase 26 CRITICAL fix: resumes used to be served
  * from an unauthenticated static route (app.use("/uploads", express.static(...))).
- * That route was removed entirely in favor of the authenticated
- * GET /api/candidates/me/resumes/:id/file and GET /api/recruiters/resumes/:id/file
- * endpoints. This builds the REAL app (via the real createApp()/routes
- * wiring) and asserts the old public path is gone for good, rather than
- * just trusting that no one re-adds it later.
  *
- * routes/index.ts pulls in every controller -> service -> utils/prismaClient.js,
- * which would otherwise construct a real PrismaClient and attempt to load
- * its native query engine (unavailable in this sandbox — see Phase 27
- * report). Nothing in this test needs a database: a request to a path with
- * no matching route/static handler never reaches any controller.
+ * Unlike a naive 404 check against a nonexistent file (which passes even if
+ * express.static is still mounted), this test writes a real file inside
+ * backend/uploads/resumes/ and verifies that GET /uploads/resumes/<file>
+ * still returns 404 and never exposes file contents.
  */
 vi.mock("./utils/prismaClient.js", () => ({ prisma: {} }));
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const UPLOADS_ROOT = path.resolve(__dirname, "../uploads");
+const UPLOADS_RESUMES_DIR = path.join(UPLOADS_ROOT, "resumes");
+const PROBE_FILENAME = "__uploads_exposure_probe__.pdf";
+const PROBE_PATH = path.join(UPLOADS_RESUMES_DIR, PROBE_FILENAME);
+
 describe("app — public /uploads exposure regression (CRITICAL)", () => {
   let app: import("express").Application;
+  let uploadsExistedBefore = true;
 
   beforeAll(async () => {
+    try {
+      await fs.access(UPLOADS_ROOT);
+    } catch {
+      uploadsExistedBefore = false;
+    }
+
+    await fs.mkdir(UPLOADS_RESUMES_DIR, { recursive: true });
+    await fs.writeFile(PROBE_PATH, "%PDF-1.4\n%test-probe\n");
+
     const { createApp } = await import("./app.js");
     app = createApp();
   });
 
-  it("no longer serves files from /uploads (old public resume path)", async () => {
-    const res = await request(app).get("/uploads/resumes/anything.pdf");
-    expect(res.status).not.toBe(200);
+  afterAll(async () => {
+    await fs.rm(PROBE_PATH, { force: true });
+    if (!uploadsExistedBefore) {
+      await fs.rmdir(UPLOADS_RESUMES_DIR).catch(() => undefined);
+      await fs.rmdir(UPLOADS_ROOT).catch(() => undefined);
+    }
+  });
+
+  it("does NOT serve an existing file from /uploads/resumes/ (unauthenticated static exposure removed)", async () => {
+    const res = await request(app).get(`/uploads/resumes/${PROBE_FILENAME}`);
     expect(res.status).toBe(404);
+    expect(res.text).not.toContain("%PDF-1.4");
   });
 
   it("does not serve arbitrary paths under /uploads either", async () => {

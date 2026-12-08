@@ -7,7 +7,7 @@ const startServer = async (): Promise<void> => {
 
     const server = app.listen(env.PORT, () => {
       console.log(`
-        🚀 HireVora API Server Started
+        🚀 Hirevora API Server Started
         Server: http://localhost:${env.PORT}
         Environment: ${isDevelopment ? "development" : "production"}
         CORS Origin: ${env.FRONTEND_URL}

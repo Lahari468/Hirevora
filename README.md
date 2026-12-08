@@ -76,14 +76,14 @@ Expected:
 ```json
 {
   "success": true,
-  "message": "HireVora API is running"
+  "message": "Hirevora API is running"
 }
 ```
 
 ### Check Frontend
 
 Open `http://localhost:5173` in browser. Should show:
-- HireVora title
+- Hirevora title
 - Frontend: ✅ Running
 - Backend API: ✅ Connected (if backend is running)
 

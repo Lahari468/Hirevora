@@ -6,6 +6,7 @@ import {
 import {
   saveResumeFile,
   deleteResumeFile,
+  getExistingResumeFilePath,
 } from "../utils/fileStorage.js";
 
 interface ResumeResponse {
@@ -13,6 +14,11 @@ interface ResumeResponse {
   fileName: string;
   fileUrl: string;
   createdAt: Date;
+}
+
+export interface ResumeFilePayload {
+  filePath: string;
+  fileName: string;
 }
 
 /**
@@ -203,4 +209,41 @@ export const getRecruiterResumeAccess = async (
     fileUrl: resume.fileUrl,
     createdAt: resume.createdAt,
   };
+};
+
+const resolveVerifiedResumeFile = async (
+  resume: ResumeResponse
+): Promise<ResumeFilePayload> => {
+  const filePath = await getExistingResumeFilePath(resume.fileUrl);
+
+  if (!filePath) {
+    throw new NotFoundError("Resume file not found");
+  }
+
+  return {
+    filePath,
+    fileName: resume.fileName,
+  };
+};
+
+/**
+ * Resolve verified resume file on disk for an owning candidate
+ */
+export const getCandidateResumeFile = async (
+  resumeId: string,
+  userId: string
+): Promise<ResumeFilePayload> => {
+  const resume = await getCandidateResume(resumeId, userId);
+  return resolveVerifiedResumeFile(resume);
+};
+
+/**
+ * Resolve verified resume file on disk for an authorized recruiter
+ */
+export const getRecruiterResumeFile = async (
+  resumeId: string,
+  recruiterId: string
+): Promise<ResumeFilePayload> => {
+  const resume = await getRecruiterResumeAccess(resumeId, recruiterId);
+  return resolveVerifiedResumeFile(resume);
 };

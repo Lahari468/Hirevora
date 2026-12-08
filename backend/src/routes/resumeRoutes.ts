@@ -29,6 +29,14 @@ router.get(
   asyncHandler(resumeController.getCandidateResumes)
 );
 
+// GET /api/candidates/me/resumes/:id/file
+router.get(
+  "/:id/file",
+  authenticate,
+  authorize("CANDIDATE"),
+  asyncHandler(resumeController.downloadCandidateResume)
+);
+
 // GET /api/candidates/me/resumes/:id
 router.get(
   "/:id",

@@ -10,6 +10,14 @@ const router = Router();
  * Recruiter resume access routes
  */
 
+// GET /api/recruiters/resumes/:id/file
+router.get(
+  "/:id/file",
+  authenticate,
+  authorize("RECRUITER"),
+  asyncHandler(resumeController.downloadRecruiterResume)
+);
+
 // GET /api/recruiters/resumes/:id
 router.get(
   "/:id",

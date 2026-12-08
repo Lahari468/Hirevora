@@ -14,7 +14,7 @@ import { openAuthenticatedFile } from "../../lib/fileAccess.js";
 import { resumeService } from "../../services/resumeService.js";
 import type { ApiResponse } from "../../types/index.js";
 
-const ACCEPTED_TYPES = ".pdf,.doc,.docx";
+const ACCEPTED_TYPES = ".pdf,application/pdf";
 const MAX_SIZE_MB = 5;
 
 function isApiResponse(value: unknown): value is ApiResponse {
@@ -34,6 +34,10 @@ export function ResumePage(): JSX.Element {
     if (!file) return;
 
     setUploadError(null);
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      setUploadError("Only PDF files are supported.");
+      return;
+    }
     if (file.size > MAX_SIZE_MB * 1024 * 1024) {
       setUploadError(`File is too large. Maximum size is ${MAX_SIZE_MB}MB.`);
       return;
@@ -98,7 +102,7 @@ export function ResumePage(): JSX.Element {
       <Card>
         <CardHeader
           title="Your resumes"
-          subtitle="PDF or Word documents up to 5MB. You'll choose one of these when applying to a job."
+          subtitle="PDF documents up to 5MB. You'll choose one of these when applying to a job."
         />
         <CardContent>
           {isLoading ? (

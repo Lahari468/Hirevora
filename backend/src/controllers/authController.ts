@@ -2,9 +2,21 @@ import { AsyncController } from "../types/index.js";
 import { registerSchema, loginSchema } from "../validators/authValidator.js";
 import * as authService from "../services/authService.js";
 import { created, ok } from "../utils/response.js";
+import { verifyRefreshToken } from "../utils/jwt.js";
 import { isDevelopment } from "../config/env.js";
 
 const REFRESH_TOKEN_COOKIE_NAME = "refreshToken";
+
+const getCookieValue = (cookieHeader: string | undefined, name: string): string | null => {
+  if (!cookieHeader) return null;
+  for (const part of cookieHeader.split(";")) {
+    const [rawKey, ...rawVal] = part.trim().split("=");
+    if (rawKey === name) {
+      return decodeURIComponent(rawVal.join("="));
+    }
+  }
+  return null;
+};
 const COOKIE_OPTIONS = {
   httpOnly: true,
   secure: !isDevelopment,
@@ -68,15 +80,18 @@ export const login: AsyncController = async (req, res) => {
  * Refresh the access token using refresh token from cookie
  */
 export const refresh: AsyncController = async (req, res) => {
-  if (!req.user) {
+  const token = getCookieValue(req.headers.cookie, REFRESH_TOKEN_COOKIE_NAME);
+  const decoded = token ? verifyRefreshToken(token) : null;
+
+  if (!decoded) {
     res.status(401).json({
       success: false,
-      message: "Authentication required",
+      message: "Invalid or expired refresh token",
     });
     return;
   }
 
-  const result = await authService.refreshAccessToken(req.user.id);
+  const result = await authService.refreshAccessToken(decoded.sub);
 
   ok(res, "Token refreshed", {
     accessToken: result.accessToken,
