@@ -5,15 +5,19 @@ import { resumeIdSchema } from "../validators/resumeValidator.js";
 import { created, ok } from "../utils/response.js";
 
 const sendResumePdf = (
+  req: Parameters<AsyncController>[0],
   res: Parameters<AsyncController>[1],
-  filePath: string,
-  fileName: string
+  payload: resumeService.ResumeFilePayload
 ): Promise<void> => {
+  const { stream, contentLength, fileName } = payload;
   const safeName =
     path.basename(fileName).replace(/["\r\n\\;]/g, "_").trim() || "resume.pdf";
   const encodedName = encodeURIComponent(safeName);
 
   res.setHeader("Content-Type", "application/pdf");
+  if (contentLength !== undefined) {
+    res.setHeader("Content-Length", String(contentLength));
+  }
   res.setHeader(
     "Content-Disposition",
     `inline; filename="${safeName}"; filename*=UTF-8''${encodedName}`
@@ -22,16 +26,30 @@ const sendResumePdf = (
   res.setHeader("Cache-Control", "private, no-store");
 
   return new Promise<void>((resolve, reject) => {
-    res.sendFile(filePath, { dotfiles: "deny" }, (err) => {
-      if (err) {
-        if (!res.headersSent) {
-          reject(err);
-          return;
-        }
-        res.destroy();
+    const cleanup = (): void => {
+      if (!stream.destroyed) {
+        stream.destroy();
       }
+    };
+
+    req.on("close", cleanup);
+
+    stream.on("error", (err) => {
+      req.off("close", cleanup);
+      if (!res.headersSent) {
+        reject(err);
+        return;
+      }
+      res.destroy();
       resolve();
     });
+
+    res.on("finish", () => {
+      req.off("close", cleanup);
+      resolve();
+    });
+
+    stream.pipe(res);
   });
 };
 
@@ -131,12 +149,9 @@ export const downloadCandidateResume: AsyncController = async (req, res) => {
   }
 
   const { id } = resumeIdSchema.parse({ id: req.params.id });
-  const { filePath, fileName } = await resumeService.getCandidateResumeFile(
-    id,
-    req.user.id
-  );
+  const payload = await resumeService.getCandidateResumeFile(id, req.user.id);
 
-  await sendResumePdf(res, filePath, fileName);
+  await sendResumePdf(req, res, payload);
 };
 
 /**
@@ -172,10 +187,7 @@ export const downloadRecruiterResume: AsyncController = async (req, res) => {
   }
 
   const { id } = resumeIdSchema.parse({ id: req.params.id });
-  const { filePath, fileName } = await resumeService.getRecruiterResumeFile(
-    id,
-    req.user.id
-  );
+  const payload = await resumeService.getRecruiterResumeFile(id, req.user.id);
 
-  await sendResumePdf(res, filePath, fileName);
+  await sendResumePdf(req, res, payload);
 };

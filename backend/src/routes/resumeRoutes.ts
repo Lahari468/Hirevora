@@ -1,5 +1,6 @@
 import { Router } from "express";
 import * as resumeController from "../controllers/resumeController.js";
+import * as resumeAnalysisController from "../controllers/resumeAnalysisController.js";
 import { authenticate } from "../middleware/authenticate.js";
 import { authorize } from "../middleware/authorize.js";
 import { asyncHandler } from "../middleware/errorHandler.js";
@@ -27,6 +28,38 @@ router.get(
   authenticate,
   authorize("CANDIDATE"),
   asyncHandler(resumeController.getCandidateResumes)
+);
+
+// POST /api/candidates/me/resumes/:id/analyze
+router.post(
+  "/:id/analyze",
+  authenticate,
+  authorize("CANDIDATE"),
+  asyncHandler(resumeAnalysisController.analyzeResume)
+);
+
+// GET /api/candidates/me/resumes/:id/analysis
+router.get(
+  "/:id/analysis",
+  authenticate,
+  authorize("CANDIDATE"),
+  asyncHandler(resumeAnalysisController.getResumeAnalysis)
+);
+
+// PATCH /api/candidates/me/resumes/:id/analysis
+router.patch(
+  "/:id/analysis",
+  authenticate,
+  authorize("CANDIDATE"),
+  asyncHandler(resumeAnalysisController.updateResumeAnalysis)
+);
+
+// POST /api/candidates/me/resumes/:id/analysis/confirm-skills
+router.post(
+  "/:id/analysis/confirm-skills",
+  authenticate,
+  authorize("CANDIDATE"),
+  asyncHandler(resumeAnalysisController.confirmResumeSkills)
 );
 
 // GET /api/candidates/me/resumes/:id/file

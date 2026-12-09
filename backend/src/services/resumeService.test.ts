@@ -24,7 +24,7 @@ vi.mock("../utils/prismaClient.js", () => ({
 vi.mock("../utils/fileStorage.js", () => ({
   saveResumeFile: vi.fn(),
   deleteResumeFile: vi.fn(),
-  getExistingResumeFilePath: vi.fn(),
+  getResumeFileStream: vi.fn(),
 }));
 
 import { prisma } from "../utils/prismaClient.js";

@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from "express";
+import multer from "multer";
 import { AppError } from "../types/index.js";
 import { sendError } from "../utils/response.js";
 import { isDevelopment } from "../config/env.js";
@@ -39,6 +40,16 @@ export const errorHandler = (
     sendError(res, 400, "VALIDATION_ERROR", "Validation failed", {
       errors: formattedErrors,
     });
+    return;
+  }
+
+  // Handle Multer upload errors (e.g. file size limit)
+  if (error instanceof multer.MulterError) {
+    const msg =
+      error.code === "LIMIT_FILE_SIZE"
+        ? "File size must not exceed 5MB"
+        : error.message;
+    sendError(res, 400, "VALIDATION_ERROR", msg);
     return;
   }
 

@@ -1,3 +1,4 @@
+import { Readable } from "stream";
 import { prisma } from "../utils/prismaClient.js";
 import {
   NotFoundError,
@@ -6,7 +7,7 @@ import {
 import {
   saveResumeFile,
   deleteResumeFile,
-  getExistingResumeFilePath,
+  getResumeFileStream,
 } from "../utils/fileStorage.js";
 
 interface ResumeResponse {
@@ -17,7 +18,8 @@ interface ResumeResponse {
 }
 
 export interface ResumeFilePayload {
-  filePath: string;
+  stream: Readable;
+  contentLength?: number;
   fileName: string;
 }
 
@@ -214,14 +216,15 @@ export const getRecruiterResumeAccess = async (
 const resolveVerifiedResumeFile = async (
   resume: ResumeResponse
 ): Promise<ResumeFilePayload> => {
-  const filePath = await getExistingResumeFilePath(resume.fileUrl);
+  const file = await getResumeFileStream(resume.fileUrl);
 
-  if (!filePath) {
+  if (!file) {
     throw new NotFoundError("Resume file not found");
   }
 
   return {
-    filePath,
+    stream: file.stream,
+    contentLength: file.contentLength,
     fileName: resume.fileName,
   };
 };

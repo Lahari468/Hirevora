@@ -1,5 +1,5 @@
 import { JobStatus, Prisma } from "@prisma/client";
-import { NotFoundError, ConflictError } from "../types/index.js";
+import { NotFoundError, ConflictError, ValidationError } from "../types/index.js";
 import { prisma } from "../utils/prismaClient.js";
 import type {
   CreateJobRequest,
@@ -30,6 +30,8 @@ interface JobListItem {
     id: string;
     name: string;
   };
+  requiredSkills: string[];
+  preferredSkills: string[];
 }
 
 interface PaginatedJobs {
@@ -42,30 +44,113 @@ interface PaginatedJobs {
   };
 }
 
+const JOB_INCLUDE = {
+  company: { select: { id: true, name: true } },
+  recruiter: { select: { id: true, name: true } },
+  skills: {
+    include: { skill: { select: { id: true, name: true } } },
+    orderBy: { createdAt: "asc" as const },
+  },
+} satisfies Prisma.JobInclude;
+
 type JobWithRelations = Prisma.JobGetPayload<{
-  include: {
-    company: { select: { id: true; name: true } };
-    recruiter: { select: { id: true; name: true } };
-  };
+  include: typeof JOB_INCLUDE;
 }>;
 
-const mapJobToListItem = (job: JobWithRelations): JobListItem => ({
-  id: job.id,
-  title: job.title,
-  description: job.description,
-  location: job.location,
-  employmentType: job.employmentType,
-  experienceMin: job.experienceMin !== null ? Number(job.experienceMin) : null,
-  experienceMax: job.experienceMax !== null ? Number(job.experienceMax) : null,
-  salaryMin: job.salaryMin !== null ? Number(job.salaryMin) : null,
-  salaryMax: job.salaryMax !== null ? Number(job.salaryMax) : null,
-  status: job.status,
-  companyId: job.companyId,
-  recruiterId: job.recruiterId,
-  createdAt: job.createdAt,
-  company: job.company,
-  recruiter: job.recruiter,
-});
+const mapJobToListItem = (job: JobWithRelations): JobListItem => {
+  const requiredSkills: string[] = [];
+  const preferredSkills: string[] = [];
+  for (const js of job.skills) {
+    if (js.isRequired === false) {
+      preferredSkills.push(js.skill.name);
+    } else {
+      requiredSkills.push(js.skill.name);
+    }
+  }
+
+  return {
+    id: job.id,
+    title: job.title,
+    description: job.description,
+    location: job.location,
+    employmentType: job.employmentType,
+    experienceMin: job.experienceMin !== null ? Number(job.experienceMin) : null,
+    experienceMax: job.experienceMax !== null ? Number(job.experienceMax) : null,
+    salaryMin: job.salaryMin !== null ? Number(job.salaryMin) : null,
+    salaryMax: job.salaryMax !== null ? Number(job.salaryMax) : null,
+    status: job.status,
+    companyId: job.companyId,
+    recruiterId: job.recruiterId,
+    createdAt: job.createdAt,
+    company: job.company,
+    recruiter: job.recruiter,
+    requiredSkills,
+    preferredSkills,
+  };
+};
+
+async function syncJobSkills(
+  tx: Prisma.TransactionClient,
+  jobId: string,
+  requiredSkills: string[],
+  preferredSkills: string[]
+): Promise<void> {
+  const reqDedup = new Map<string, string>();
+  for (const s of requiredSkills) {
+    const trimmed = s.trim();
+    const key = trimmed.toLowerCase();
+    if (trimmed && !reqDedup.has(key)) reqDedup.set(key, trimmed);
+  }
+
+  const prefDedup = new Map<string, string>();
+  for (const s of preferredSkills) {
+    const trimmed = s.trim();
+    const key = trimmed.toLowerCase();
+    if (trimmed && !reqDedup.has(key) && !prefDedup.has(key)) {
+      prefDedup.set(key, trimmed);
+    }
+  }
+
+  const allEntries: Array<{ name: string; key: string; isRequired: boolean }> = [
+    ...Array.from(reqDedup.entries()).map(([key, name]) => ({
+      name,
+      key,
+      isRequired: true,
+    })),
+    ...Array.from(prefDedup.entries()).map(([key, name]) => ({
+      name,
+      key,
+      isRequired: false,
+    })),
+  ];
+
+  await tx.jobSkill.deleteMany({ where: { jobId } });
+
+  if (allEntries.length === 0) return;
+
+  const existingSkills = await tx.skill.findMany({
+    select: { id: true, name: true },
+  });
+  const skillIdByKey = new Map<string, string>(
+    existingSkills.map((s) => [s.name.toLowerCase(), s.id])
+  );
+
+  for (const entry of allEntries) {
+    if (!skillIdByKey.has(entry.key)) {
+      const created = await tx.skill.create({ data: { name: entry.name } });
+      skillIdByKey.set(entry.key, created.id);
+    }
+  }
+
+  await tx.jobSkill.createMany({
+    data: allEntries.map((entry) => ({
+      jobId,
+      skillId: skillIdByKey.get(entry.key)!,
+      isRequired: entry.isRequired,
+    })),
+    skipDuplicates: true,
+  });
+}
 
 /**
  * Create a job (DRAFT status)
@@ -86,24 +171,43 @@ export const createJob = async (
     throw new ConflictError("Recruiter must belong to a company before creating jobs");
   }
 
-  const job = await prisma.job.create({
-    data: {
-      title: data.title,
-      description: data.description,
-      location: data.location,
-      employmentType: data.employmentType,
-      experienceMin: data.experienceRequired ?? null,
-      experienceMax: data.experienceRequired ?? null,
-      salaryMin: data.salaryMin ?? null,
-      salaryMax: data.salaryMax ?? null,
-      status: "DRAFT" as JobStatus,
-      companyId: recruiterProfile.companyId,
-      recruiterId: userId,
-    },
-    include: {
-      company: { select: { id: true, name: true } },
-      recruiter: { select: { id: true, name: true } },
-    },
+  const hasRange =
+    data.experienceMin !== undefined || data.experienceMax !== undefined;
+  const experienceMin = hasRange
+    ? data.experienceMin ?? null
+    : data.experienceRequired ?? null;
+  const experienceMax = hasRange
+    ? data.experienceMax ?? null
+    : data.experienceRequired ?? null;
+
+  const reqSkills = data.requiredSkills ?? [];
+  const prefSkills = data.preferredSkills ?? [];
+
+  const job = await prisma.$transaction(async (tx) => {
+    const created = await tx.job.create({
+      data: {
+        title: data.title,
+        description: data.description,
+        location: data.location,
+        employmentType: data.employmentType,
+        experienceMin,
+        experienceMax,
+        salaryMin: data.salaryMin ?? null,
+        salaryMax: data.salaryMax ?? null,
+        status: "DRAFT" as JobStatus,
+        companyId: recruiterProfile.companyId!,
+        recruiterId: userId,
+      },
+    });
+
+    if (reqSkills.length > 0 || prefSkills.length > 0) {
+      await syncJobSkills(tx, created.id, reqSkills, prefSkills);
+    }
+
+    return tx.job.findUniqueOrThrow({
+      where: { id: created.id },
+      include: JOB_INCLUDE,
+    });
   });
 
   return mapJobToListItem(job);
@@ -151,10 +255,7 @@ export const getRecruiterJobs = async (
   const [jobs, total] = await Promise.all([
     prisma.job.findMany({
       where,
-      include: {
-        company: { select: { id: true, name: true } },
-        recruiter: { select: { id: true, name: true } },
-      },
+      include: JOB_INCLUDE,
       orderBy,
       skip,
       take: query.limit,
@@ -278,10 +379,7 @@ export const getPublicJobs = async (
   const [jobs, total] = await Promise.all([
     prisma.job.findMany({
       where,
-      include: {
-        company: { select: { id: true, name: true } },
-        recruiter: { select: { id: true, name: true } },
-      },
+      include: JOB_INCLUDE,
       orderBy,
       skip,
       take: query.limit,
@@ -306,10 +404,7 @@ export const getPublicJobs = async (
 export const getPublicJobById = async (jobId: string): Promise<JobListItem> => {
   const job = await prisma.job.findUnique({
     where: { id: jobId },
-    include: {
-      company: { select: { id: true, name: true } },
-      recruiter: { select: { id: true, name: true } },
-    },
+    include: JOB_INCLUDE,
   });
 
   if (!job) {
@@ -332,10 +427,7 @@ export const getRecruiterJobById = async (
 ): Promise<JobListItem> => {
   const job = await prisma.job.findUnique({
     where: { id: jobId },
-    include: {
-      company: { select: { id: true, name: true } },
-      recruiter: { select: { id: true, name: true } },
-    },
+    include: JOB_INCLUDE,
   });
 
   if (!job) {
@@ -359,6 +451,9 @@ export const updateJob = async (
 ): Promise<JobListItem> => {
   const job = await prisma.job.findUnique({
     where: { id: jobId },
+    include: {
+      skills: { include: { skill: { select: { name: true } } } },
+    },
   });
 
   if (!job) {
@@ -384,18 +479,58 @@ export const updateJob = async (
     ...(data.salaryMax !== undefined && { salaryMax: data.salaryMax }),
   };
 
-  if (data.experienceRequired !== undefined) {
+  const hasRangeUpdate =
+    data.experienceMin !== undefined || data.experienceMax !== undefined;
+  if (hasRangeUpdate) {
+    const nextMin =
+      data.experienceMin !== undefined ? data.experienceMin : job.experienceMin;
+    const nextMax =
+      data.experienceMax !== undefined ? data.experienceMax : job.experienceMax;
+    if (nextMin !== null && nextMax !== null && nextMin > nextMax) {
+      throw new ValidationError(
+        "Maximum experience must be greater than or equal to minimum experience"
+      );
+    }
+    if (data.experienceMin !== undefined) {
+      updateData.experienceMin = data.experienceMin;
+    }
+    if (data.experienceMax !== undefined) {
+      updateData.experienceMax = data.experienceMax;
+    }
+  } else if (data.experienceRequired !== undefined) {
     updateData.experienceMin = data.experienceRequired;
     updateData.experienceMax = data.experienceRequired;
   }
 
-  const updated = await prisma.job.update({
-    where: { id: jobId },
-    data: updateData,
-    include: {
-      company: { select: { id: true, name: true } },
-      recruiter: { select: { id: true, name: true } },
-    },
+  const shouldSyncSkills =
+    data.requiredSkills !== undefined || data.preferredSkills !== undefined;
+
+  const updated = await prisma.$transaction(async (tx) => {
+    await tx.job.update({
+      where: { id: jobId },
+      data: updateData,
+    });
+
+    if (shouldSyncSkills) {
+      const existingRequired = job.skills
+        .filter((s) => s.isRequired !== false)
+        .map((s) => s.skill.name);
+      const existingPreferred = job.skills
+        .filter((s) => s.isRequired === false)
+        .map((s) => s.skill.name);
+
+      await syncJobSkills(
+        tx,
+        jobId,
+        data.requiredSkills ?? existingRequired,
+        data.preferredSkills ?? existingPreferred
+      );
+    }
+
+    return tx.job.findUniqueOrThrow({
+      where: { id: jobId },
+      include: JOB_INCLUDE,
+    });
   });
 
   return mapJobToListItem(updated);
@@ -427,10 +562,7 @@ export const publishJob = async (
   const updated = await prisma.job.update({
     where: { id: jobId },
     data: { status: "OPEN" as JobStatus },
-    include: {
-      company: { select: { id: true, name: true } },
-      recruiter: { select: { id: true, name: true } },
-    },
+    include: JOB_INCLUDE,
   });
 
   return mapJobToListItem(updated);
@@ -462,10 +594,7 @@ export const closeJob = async (
   const updated = await prisma.job.update({
     where: { id: jobId },
     data: { status: "CLOSED" as JobStatus },
-    include: {
-      company: { select: { id: true, name: true } },
-      recruiter: { select: { id: true, name: true } },
-    },
+    include: JOB_INCLUDE,
   });
 
   return mapJobToListItem(updated);

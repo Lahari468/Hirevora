@@ -158,6 +158,8 @@ export interface Job {
   createdAt: string;
   company: JobCompany;
   recruiter: JobRecruiter;
+  requiredSkills?: string[];
+  preferredSkills?: string[];
 }
 
 export interface JobSearchFilters {
@@ -203,6 +205,70 @@ export interface Resume {
   fileName: string;
   fileUrl: string;
   createdAt: string;
+}
+
+export type ResumeAnalysisStatus = "NOT_STARTED" | "PENDING" | "COMPLETED" | "FAILED";
+
+export interface ParsedResumeContact {
+  fullName: string | null;
+  email: string | null;
+  phone: string | null;
+  location: string | null;
+  linkedinUrl: string | null;
+  githubUrl: string | null;
+  portfolioUrl: string | null;
+}
+
+export interface ParsedResumeEducation {
+  institution: string;
+  degree: string | null;
+  fieldOfStudy: string | null;
+  startDate: string | null;
+  endDate: string | null;
+}
+
+export interface ParsedResumeExperience {
+  company: string;
+  role: string;
+  startDate: string | null;
+  endDate: string | null;
+  location: string | null;
+  highlights: string[];
+}
+
+export interface ParsedResumeProject {
+  name: string;
+  description: string | null;
+  technologies: string[];
+  url: string | null;
+}
+
+export interface ParsedResumeData {
+  contact: ParsedResumeContact;
+  summary: string | null;
+  education: ParsedResumeEducation[];
+  experience: ParsedResumeExperience[];
+  projects: ParsedResumeProject[];
+  technicalSkills: string[];
+  toolsAndTechnologies: string[];
+  certifications: string[];
+}
+
+export interface SavedCandidateSkill {
+  id: string;
+  name: string;
+  isVerified: boolean;
+}
+
+export interface ResumeAnalysis {
+  resumeId: string;
+  fileName: string;
+  status: ResumeAnalysisStatus;
+  parsedData: ParsedResumeData | null;
+  errorMessage: string | null;
+  analyzedAt: string | null;
+  confirmedAt: string | null;
+  savedSkills: SavedCandidateSkill[];
 }
 
 /* -------------------------------------------------------------------------- */
@@ -445,8 +511,12 @@ export interface CreateJobPayload {
   location: string;
   employmentType: EmploymentType;
   experienceRequired?: number;
+  experienceMin?: number;
+  experienceMax?: number;
   salaryMin?: number;
   salaryMax?: number;
+  requiredSkills?: string[];
+  preferredSkills?: string[];
 }
 
 export type UpdateJobPayload = Partial<CreateJobPayload>;
@@ -504,6 +574,17 @@ export interface JobApplicationListItem {
     id: string;
     name: string;
     email: string;
+  };
+}
+
+/** Row shape returned by GET /api/recruiters/applications. */
+export interface RecruiterApplicationListItem extends JobApplicationListItem {
+  job: {
+    id: string;
+    title: string;
+    location: string;
+    employmentType: EmploymentType;
+    status: JobStatus;
   };
 }
 
@@ -774,4 +855,96 @@ export const REPORT_STATUS_TRANSITIONS: Record<ReportStatus, ReportStatus[]> = {
 export interface UpdateReportPayload {
   status: Extract<ReportStatus, "REVIEWING" | "RESOLVED" | "DISMISSED">;
   resolutionNote?: string;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Phase 30: Hybrid AI Job–Candidate Matching                                 */
+/* -------------------------------------------------------------------------- */
+
+export interface MatchBreakdownComponent {
+  score: number;
+  weight: number;
+  weightedScore: number;
+  available: boolean;
+  usedFallback: boolean;
+}
+
+export interface MatchDataCompleteness {
+  isComplete: boolean;
+  availableComponents: number;
+  totalComponents: number;
+  semanticAvailable: boolean;
+  skillsAvailable: boolean;
+  experienceAvailable: boolean;
+  hasConfirmedCandidateSkills: boolean;
+  missingDataNotes: string[];
+}
+
+export interface RecommendedJobItem {
+  matchScore: number;
+  breakdown: {
+    semanticSimilarity: MatchBreakdownComponent;
+    skillOverlap: MatchBreakdownComponent;
+    experienceFit: MatchBreakdownComponent;
+  };
+  matchedSkills: string[];
+  missingRequiredSkills: string[];
+  missingPreferredSkills: string[];
+  explanation: string;
+  dataCompleteness: MatchDataCompleteness;
+  job: {
+    id: string;
+    title: string;
+    location: string;
+    employmentType: EmploymentType;
+    experienceMin: number | null;
+    experienceMax: number | null;
+    salaryMin: number | null;
+    salaryMax: number | null;
+    createdAt: string;
+    company: {
+      id: string;
+      name: string;
+      location: string | null;
+      logoUrl: string | null;
+    };
+  };
+  hasApplied: boolean;
+  isSaved: boolean;
+}
+
+export interface RecommendedCandidateItem {
+  matchScore: number;
+  breakdown: {
+    semanticSimilarity: MatchBreakdownComponent;
+    skillOverlap: MatchBreakdownComponent;
+    experienceFit: MatchBreakdownComponent;
+  };
+  matchedSkills: string[];
+  missingRequiredSkills: string[];
+  missingPreferredSkills: string[];
+  explanation: string;
+  dataCompleteness: MatchDataCompleteness;
+  applicationId: string;
+  applicationStatus: ApplicationStatus;
+  appliedAt: string;
+  candidate: {
+    id: string;
+    name: string;
+    headline: string | null;
+    location: string | null;
+    experienceYears: number | null;
+    education: string | null;
+    confirmedSkills: string[];
+  };
+}
+
+export interface RecruiterRecommendedCandidatesResult {
+  job: {
+    id: string;
+    title: string;
+    status: JobStatus;
+  };
+  items: RecommendedCandidateItem[];
+  pagination: PaginatedResult<RecommendedCandidateItem>["pagination"];
 }

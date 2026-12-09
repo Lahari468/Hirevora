@@ -309,3 +309,138 @@ export const listJobApplications = async (
     },
   };
 };
+
+/**
+ * List applications across all jobs owned by the authenticated recruiter
+ */
+export const listRecruiterApplications = async (
+  userId: string,
+  query: ApplicationListQuery
+): Promise<{
+  items: Array<{
+    id: string;
+    status: string;
+    appliedAt: Date;
+    updatedAt: Date;
+    job: {
+      id: string;
+      title: string;
+      location: string;
+      employmentType: string;
+      status: string;
+    };
+    candidate: {
+      id: string;
+      name: string;
+      email: string;
+    };
+  }>;
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}> => {
+  const skip = (query.page - 1) * query.limit;
+
+  const where: Record<string, unknown> = {
+    job: {
+      recruiterId: userId,
+    },
+  };
+
+  if (query.status) {
+    where.status = query.status;
+  }
+
+  if (query.search) {
+    where.OR = [
+      {
+        candidate: {
+          user: {
+            name: { contains: query.search, mode: "insensitive" as const },
+          },
+        },
+      },
+      {
+        candidate: {
+          user: {
+            email: { contains: query.search, mode: "insensitive" as const },
+          },
+        },
+      },
+      {
+        job: {
+          title: { contains: query.search, mode: "insensitive" as const },
+        },
+      },
+    ];
+  }
+
+  const orderBy =
+    query.sort === "oldest"
+      ? { appliedAt: "asc" as const }
+      : { appliedAt: "desc" as const };
+
+  const [applications, total] = await Promise.all([
+    prisma.application.findMany({
+      where,
+      select: {
+        id: true,
+        status: true,
+        appliedAt: true,
+        updatedAt: true,
+        job: {
+          select: {
+            id: true,
+            title: true,
+            location: true,
+            employmentType: true,
+            status: true,
+          },
+        },
+        candidate: {
+          select: {
+            id: true,
+            user: {
+              select: {
+                name: true,
+                email: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy,
+      skip,
+      take: query.limit,
+    }),
+    prisma.application.count({ where }),
+  ]);
+
+  const items = applications
+    .filter((app) => app.job !== null)
+    .map((app) => ({
+      id: app.id,
+      status: app.status,
+      appliedAt: app.appliedAt,
+      updatedAt: app.updatedAt,
+      job: app.job!,
+      candidate: {
+        id: app.candidate.id,
+        name: app.candidate.user.name,
+        email: app.candidate.user.email,
+      },
+    }));
+
+  return {
+    items,
+    pagination: {
+      page: query.page,
+      limit: query.limit,
+      total,
+      totalPages: Math.ceil(total / query.limit),
+    },
+  };
+};

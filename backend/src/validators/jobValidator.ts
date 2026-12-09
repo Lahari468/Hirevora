@@ -1,6 +1,25 @@
 import { z } from "zod";
 
-export const createJobSchema = z.object({
+const skillNameSchema = z
+  .string()
+  .trim()
+  .min(1, "Skill name cannot be empty")
+  .max(80, "Skill name must not exceed 80 characters");
+
+function deduplicateSkills(skills: string[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const raw of skills) {
+    const trimmed = raw.trim();
+    const key = trimmed.toLowerCase();
+    if (!trimmed || seen.has(key)) continue;
+    seen.add(key);
+    result.push(trimmed);
+  }
+  return result;
+}
+
+const jobBaseSchema = z.object({
   title: z.string().min(5).max(100),
   description: z.string().min(20).max(5000),
   location: z.string().min(2).max(100),
@@ -11,11 +30,40 @@ export const createJobSchema = z.object({
     "CONTRACT",
   ] as const),
   experienceRequired: z.coerce.number().int().min(0).max(50).optional(),
+  experienceMin: z.coerce.number().int().min(0).max(50).optional(),
+  experienceMax: z.coerce.number().int().min(0).max(50).optional(),
   salaryMin: z.coerce.number().positive().optional(),
   salaryMax: z.coerce.number().positive().optional(),
+  requiredSkills: z.array(skillNameSchema).max(50).optional().transform((v) =>
+    v ? deduplicateSkills(v) : undefined
+  ),
+  preferredSkills: z.array(skillNameSchema).max(50).optional().transform((v) =>
+    v ? deduplicateSkills(v) : undefined
+  ),
 });
 
-export const updateJobSchema = createJobSchema.partial();
+function validateExperienceRange(
+  data: { experienceMin?: number; experienceMax?: number },
+  ctx: z.RefinementCtx
+) {
+  if (
+    data.experienceMin !== undefined &&
+    data.experienceMax !== undefined &&
+    data.experienceMin > data.experienceMax
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["experienceMax"],
+      message: "Maximum experience must be greater than or equal to minimum experience",
+    });
+  }
+}
+
+export const createJobSchema = jobBaseSchema.superRefine(validateExperienceRange);
+
+export const updateJobSchema = jobBaseSchema
+  .partial()
+  .superRefine(validateExperienceRange);
 
 export const publishJobSchema = z.object({
   // No fields required for publishing

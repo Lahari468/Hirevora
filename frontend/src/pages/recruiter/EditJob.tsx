@@ -87,9 +87,12 @@ export function EditJob(): JSX.Element {
               description: job.description,
               location: job.location,
               employmentType: job.employmentType,
-              experienceRequired: job.experienceMin ?? undefined,
+              experienceMin: job.experienceMin ?? undefined,
+              experienceMax: job.experienceMax ?? undefined,
               salaryMin: job.salaryMin ?? undefined,
               salaryMax: job.salaryMax ?? undefined,
+              requiredSkillsText: (job.requiredSkills ?? []).join(", "),
+              preferredSkillsText: (job.preferredSkills ?? []).join(", "),
             }}
             onSubmit={handleSubmit}
             isSubmitting={isSubmitting}

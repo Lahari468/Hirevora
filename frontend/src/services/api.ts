@@ -21,6 +21,15 @@ apiClient.interceptors.request.use(
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    if (config.data instanceof FormData && config.headers) {
+      // Clear default application/json and prevent Axios from falling back to
+      // application/x-www-form-urlencoded so the browser sets multipart/form-data + boundary.
+      if (typeof config.headers.setContentType === "function") {
+        config.headers.setContentType(false);
+      } else {
+        (config.headers as Record<string, unknown>)["Content-Type"] = false;
+      }
+    }
     return config;
   },
   (error: unknown) => {
@@ -28,18 +37,85 @@ apiClient.interceptors.request.use(
   }
 );
 
+interface RetryableRequestConfig extends InternalAxiosRequestConfig {
+  _retry?: boolean;
+}
+
+const SKIP_REFRESH_PATHS = ["/api/auth/login", "/api/auth/register", "/api/auth/refresh"];
+
+let refreshPromise: Promise<string> | null = null;
+
+async function refreshAccessToken(): Promise<string> {
+  if (!refreshPromise) {
+    refreshPromise = axios
+      .post<ApiResponse<{ accessToken: string }>>(
+        `${API_URL}/api/auth/refresh`,
+        undefined,
+        {
+          withCredentials: true,
+          timeout: API_TIMEOUT,
+          headers: { "Content-Type": "application/json" },
+        }
+      )
+      .then((res) => {
+        const newToken = res.data?.data?.accessToken;
+        if (!res.data?.success || !newToken) {
+          throw new Error("Unable to refresh access token");
+        }
+        localStorage.setItem("accessToken", newToken);
+        return newToken;
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+
+  return refreshPromise;
+}
+
+function clearAuthAndRedirect(): void {
+  localStorage.removeItem("accessToken");
+  localStorage.removeItem("refreshToken");
+  if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+    window.location.href = "/login";
+  }
+}
+
 apiClient.interceptors.response.use(
   (response) => {
     return response.data;
   },
-  (error: unknown) => {
+  async (error: unknown) => {
     if (axios.isAxiosError(error)) {
       const axiosError = error as AxiosError<ApiResponse>;
+      const originalRequest = axiosError.config as RetryableRequestConfig | undefined;
+      const requestUrl = originalRequest?.url ?? "";
+      const shouldSkipRefresh = SKIP_REFRESH_PATHS.some((p) => requestUrl.includes(p));
 
-      if (axiosError.response?.status === 401) {
-        localStorage.removeItem("accessToken");
-        localStorage.removeItem("refreshToken");
-        window.location.href = "/login";
+      if (
+        axiosError.response?.status === 401 &&
+        originalRequest &&
+        !originalRequest._retry &&
+        !shouldSkipRefresh
+      ) {
+        originalRequest._retry = true;
+        try {
+          const newToken = await refreshAccessToken();
+          if (originalRequest.headers) {
+            originalRequest.headers.Authorization = `Bearer ${newToken}`;
+          }
+          return await apiClient.request(originalRequest);
+        } catch (refreshError) {
+          clearAuthAndRedirect();
+          if (axios.isAxiosError(refreshError) && refreshError.response?.data) {
+            return Promise.reject(refreshError.response.data);
+          }
+          return Promise.reject(refreshError);
+        }
+      }
+
+      if (axiosError.response?.status === 401 && !shouldSkipRefresh) {
+        clearAuthAndRedirect();
       }
 
       const apiError = axiosError.response?.data as ApiResponse | undefined;

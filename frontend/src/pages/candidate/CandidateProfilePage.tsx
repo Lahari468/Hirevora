@@ -11,7 +11,9 @@ import { Button } from "../../components/ui/Button.js";
 import { LoadingSpinner } from "../../components/ui/LoadingSpinner.js";
 import { ErrorState } from "../../components/ui/ErrorState.js";
 import { useCandidateProfile } from "../../hooks/useCandidateProfile.js";
+import { useResumes } from "../../hooks/useResumes.js";
 import { candidateService } from "../../services/candidateService.js";
+import { ResumeAnalysisSection } from "../../components/candidate/ResumeAnalysisSection.js";
 import { useToast } from "../../context/ToastContext.js";
 import type { ApiResponse } from "../../types/index.js";
 
@@ -39,6 +41,7 @@ function isApiResponse(value: unknown): value is ApiResponse {
 
 export function CandidateProfilePage(): JSX.Element {
   const { data: profile, isLoading, error, refetch } = useCandidateProfile();
+  const { resumes, isLoading: resumesLoading } = useResumes();
   const { showToast } = useToast();
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -177,6 +180,10 @@ export function CandidateProfilePage(): JSX.Element {
           </Button>
         </div>
       </form>
+
+      <div className="mt-8">
+        <ResumeAnalysisSection resumes={resumes} resumesLoading={resumesLoading} />
+      </div>
     </AppShell>
   );
 }

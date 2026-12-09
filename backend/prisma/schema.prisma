@@ -120,6 +120,12 @@ enum ReportStatus {
   DISMISSED
 }
 
+enum ResumeAnalysisStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
 // ============================================================================
 // USER
 // ============================================================================
@@ -199,6 +205,7 @@ model CandidateProfile {
   applications Application[]
   skills       CandidateSkill[]
   savedJobs    SavedJob[]
+  embedding    CandidateEmbedding?
 
   @@index([userId])
   @@index([location])
@@ -250,6 +257,7 @@ model Job {
   applications Application[]
   skills       JobSkill[]
   savedJobs    SavedJob[]
+  embedding    JobEmbedding?
 
   @@index([companyId])
   @@index([recruiterId])
@@ -330,8 +338,31 @@ model Resume {
   // Relationships
   candidate    CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
   applications Application[]
+  analysis     ResumeAnalysis?
 
   @@index([candidateId])
+}
+
+// ============================================================================
+// RESUME ANALYSIS (AI PARSING RESULT)
+// ============================================================================
+
+model ResumeAnalysis {
+  id            String               @id @default(uuid()) @db.Uuid
+  resumeId      String               @unique @db.Uuid
+  status        ResumeAnalysisStatus @default(PENDING)
+  extractedText String?
+  parsedData    Json?
+  errorMessage  String?
+  analyzedAt    DateTime?
+  confirmedAt   DateTime?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  // Relationships
+  resume Resume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+
+  @@index([status])
 }
 
 // ============================================================================
@@ -509,6 +540,7 @@ model CandidateSkill {
   id          String   @id @default(uuid()) @db.Uuid
   candidateId String   @db.Uuid
   skillId     String   @db.Uuid
+  isVerified  Boolean  @default(false)
   createdAt   DateTime @default(now())
 
   // Relationships
@@ -526,10 +558,11 @@ model CandidateSkill {
 // ============================================================================
 
 model JobSkill {
-  id        String   @id @default(uuid()) @db.Uuid
-  jobId     String   @db.Uuid
-  skillId   String   @db.Uuid
-  createdAt DateTime @default(now())
+  id         String   @id @default(uuid()) @db.Uuid
+  jobId      String   @db.Uuid
+  skillId    String   @db.Uuid
+  isRequired Boolean  @default(true)
+  createdAt  DateTime @default(now())
 
   // Relationships
   job   Job   @relation(fields: [jobId], references: [id], onDelete: Cascade)
@@ -604,4 +637,38 @@ model AuditLog {
   @@index([entityId])
   @@index([createdAt])
   @@index([action])
+}
+
+// ============================================================================
+// EMBEDDINGS (PGVECTOR — PHASE 30 HYBRID MATCHING)
+// ============================================================================
+
+model CandidateEmbedding {
+  id          String                      @id @default(uuid()) @db.Uuid
+  candidateId String                      @unique @db.Uuid
+  embedding   Unsupported("vector(768)")
+  sourceHash  String
+  model       String
+  dimensions  Int                         @default(768)
+  createdAt   DateTime                    @default(now())
+  updatedAt   DateTime                    @updatedAt
+
+  candidate CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@index([sourceHash])
+}
+
+model JobEmbedding {
+  id         String                      @id @default(uuid()) @db.Uuid
+  jobId      String                      @unique @db.Uuid
+  embedding  Unsupported("vector(768)")
+  sourceHash String
+  model      String
+  dimensions Int                         @default(768)
+  createdAt  DateTime                    @default(now())
+  updatedAt  DateTime                    @updatedAt
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([sourceHash])
 }

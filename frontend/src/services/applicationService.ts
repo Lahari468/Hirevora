@@ -7,6 +7,7 @@ import type {
   PaginatedResult,
   RecruiterApplication,
   RecruiterApplicationListFilters,
+  RecruiterApplicationListItem,
   UpdateApplicationStatusPayload,
 } from "../types/index.js";
 
@@ -24,6 +25,12 @@ export const applicationService = {
   getById: (id: string) => apiUtils.get<Application>(`/api/applications/${id}`),
 
   // Recruiter-facing (own jobs only)
+  listForRecruiter: (filters: RecruiterApplicationListFilters) =>
+    apiUtils.get<PaginatedResult<RecruiterApplicationListItem>>(
+      "/api/recruiters/applications",
+      { params: filters }
+    ),
+
   listForJob: (jobId: string, filters: RecruiterApplicationListFilters) =>
     apiUtils.get<PaginatedResult<JobApplicationListItem>>(
       `/api/recruiters/jobs/${jobId}/applications`,

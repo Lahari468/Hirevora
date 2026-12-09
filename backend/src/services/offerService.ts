@@ -81,6 +81,13 @@ export const createOffer = async (
     );
   }
 
+  // Check if application is already in a terminal state
+  if (application.status === "HIRED" || application.status === "REJECTED") {
+    throw new ConflictError(
+      `Cannot create an offer for an application that is already ${application.status.toLowerCase()}`
+    );
+  }
+
   // Check if an offer already exists for this application
   const existingOffer = await prisma.offer.findUnique({
     where: { applicationId: data.applicationId },
@@ -96,17 +103,52 @@ export const createOffer = async (
     salaryDecimal = toDecimal(data.salary);
   }
 
-  // Create the offer
-  const offer = await prisma.offer.create({
-    data: {
-      applicationId: data.applicationId,
-      createdBy: recruiterId,
-      salary: salaryDecimal,
-      startDate: data.startDate ? new Date(data.startDate) : null,
-      expiryDate: data.expiryDate ? new Date(data.expiryDate) : null,
-      notes: data.notes || null,
-      status: "PENDING",
-    },
+  // Create offer, update application status, and record history/audit atomically
+  const offer = await prisma.$transaction(async (tx) => {
+    const createdOffer = await tx.offer.create({
+      data: {
+        applicationId: data.applicationId,
+        createdBy: recruiterId,
+        salary: salaryDecimal,
+        startDate: data.startDate ? new Date(data.startDate) : null,
+        expiryDate: data.expiryDate ? new Date(data.expiryDate) : null,
+        notes: data.notes || null,
+        status: "PENDING",
+      },
+    });
+
+    if (application.status !== "OFFER") {
+      await tx.application.update({
+        where: { id: data.applicationId },
+        data: { status: "OFFER" },
+      });
+
+      await tx.applicationStatusHistory.create({
+        data: {
+          applicationId: data.applicationId,
+          oldStatus: application.status,
+          newStatus: "OFFER",
+          changedBy: recruiterId,
+          comment: "Offer extended",
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          userId: recruiterId,
+          action: "APPLICATION_STATUS_CHANGED",
+          entityType: "Application",
+          entityId: data.applicationId,
+          metadata: {
+            oldStatus: application.status,
+            newStatus: "OFFER",
+            offerId: createdOffer.id,
+          },
+        },
+      });
+    }
+
+    return createdOffer;
   });
 
   // Create notification for candidate
@@ -118,12 +160,6 @@ export const createOffer = async (
       `You have received a new job offer for the ${application.job.title} position.`
     );
   }
-
-  // Update application status to OFFER
-  await prisma.application.update({
-    where: { id: data.applicationId },
-    data: { status: "OFFER" },
-  });
 
   return {
     ...offer,
@@ -403,18 +439,53 @@ export const acceptOffer = async (
     throw new ConflictError("This offer has already been accepted");
   }
 
-  const updated = await prisma.offer.update({
-    where: { id: offerId },
-    data: {
-      status: "ACCEPTED",
-      acceptedAt: new Date(),
-    },
-  });
+  if (offer.expiryDate && offer.expiryDate <= new Date()) {
+    await prisma.offer.update({
+      where: { id: offerId },
+      data: { status: "EXPIRED" },
+    });
+    throw new ConflictError("Cannot accept an expired offer");
+  }
 
-  // Update application status to HIRED
-  await prisma.application.update({
-    where: { id: offer.applicationId },
-    data: { status: "HIRED" },
+  const updated = await prisma.$transaction(async (tx) => {
+    const acceptedOffer = await tx.offer.update({
+      where: { id: offerId },
+      data: {
+        status: "ACCEPTED",
+        acceptedAt: new Date(),
+      },
+    });
+
+    await tx.application.update({
+      where: { id: offer.applicationId },
+      data: { status: "HIRED" },
+    });
+
+    await tx.applicationStatusHistory.create({
+      data: {
+        applicationId: offer.applicationId,
+        oldStatus: offer.application.status,
+        newStatus: "HIRED",
+        changedBy: userId,
+        comment: "Offer accepted by candidate",
+      },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        userId,
+        action: "APPLICATION_STATUS_CHANGED",
+        entityType: "Application",
+        entityId: offer.applicationId,
+        metadata: {
+          oldStatus: offer.application.status,
+          newStatus: "HIRED",
+          offerId: offer.id,
+        },
+      },
+    });
+
+    return acceptedOffer;
   });
 
   // Notify recruiter
@@ -481,18 +552,49 @@ export const rejectOffer = async (
     throw new ConflictError("This offer has already been rejected");
   }
 
-  const updated = await prisma.offer.update({
-    where: { id: offerId },
-    data: {
-      status: "REJECTED",
-      rejectedAt: new Date(),
-    },
-  });
+  if (offer.status === "EXPIRED") {
+    throw new ConflictError("Cannot reject an expired offer");
+  }
 
-  // Update application status to REJECTED
-  await prisma.application.update({
-    where: { id: offer.applicationId },
-    data: { status: "REJECTED" },
+  const updated = await prisma.$transaction(async (tx) => {
+    const rejectedOffer = await tx.offer.update({
+      where: { id: offerId },
+      data: {
+        status: "REJECTED",
+        rejectedAt: new Date(),
+      },
+    });
+
+    await tx.application.update({
+      where: { id: offer.applicationId },
+      data: { status: "REJECTED" },
+    });
+
+    await tx.applicationStatusHistory.create({
+      data: {
+        applicationId: offer.applicationId,
+        oldStatus: offer.application.status,
+        newStatus: "REJECTED",
+        changedBy: userId,
+        comment: "Offer rejected by candidate",
+      },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        userId,
+        action: "APPLICATION_STATUS_CHANGED",
+        entityType: "Application",
+        entityId: offer.applicationId,
+        metadata: {
+          oldStatus: offer.application.status,
+          newStatus: "REJECTED",
+          offerId: offer.id,
+        },
+      },
+    });
+
+    return rejectedOffer;
   });
 
   // Notify recruiter
@@ -557,6 +659,10 @@ export const withdrawOffer = async (
 
   if (offer.status === "WITHDRAWN") {
     throw new ConflictError("This offer has already been withdrawn");
+  }
+
+  if (offer.status === "EXPIRED") {
+    throw new ConflictError("Cannot withdraw an expired offer");
   }
 
   const updated = await prisma.offer.update({

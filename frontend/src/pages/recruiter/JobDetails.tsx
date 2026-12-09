@@ -5,6 +5,7 @@ import { AppShell } from "../../components/layout/AppShell.js";
 import { PageHeader } from "../../components/layout/PageHeader.js";
 import { Card, CardContent, CardHeader } from "../../components/ui/Card.js";
 import { Button } from "../../components/ui/Button.js";
+import { Badge } from "../../components/ui/Badge.js";
 import { StatusBadge } from "../../components/ui/StatusBadge.js";
 import { LoadingSpinner } from "../../components/ui/LoadingSpinner.js";
 import { ErrorState } from "../../components/ui/ErrorState.js";
@@ -13,6 +14,7 @@ import { Table, type TableColumn } from "../../components/ui/Table.js";
 import { SkeletonTableRows } from "../../components/ui/Skeleton.js";
 import { Pagination } from "../../components/ui/Pagination.js";
 import { Modal } from "../../components/ui/Modal.js";
+import { RecommendedCandidatesSection } from "../../components/recruiter/RecommendedCandidatesSection.js";
 import { useRecruiterJobDetails } from "../../hooks/useRecruiterJobDetails.js";
 import { useJobApplications } from "../../hooks/useJobApplications.js";
 import { jobService } from "../../services/jobService.js";
@@ -189,6 +191,40 @@ export function JobDetails(): JSX.Element {
               <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-navy-700">
                 {job.description}
               </p>
+
+              {((job.requiredSkills && job.requiredSkills.length > 0) ||
+                (job.preferredSkills && job.preferredSkills.length > 0)) && (
+                <div className="mt-5 space-y-3 border-t border-surface-border pt-4">
+                  {job.requiredSkills && job.requiredSkills.length > 0 && (
+                    <div>
+                      <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-navy-500">
+                        Required skills
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {job.requiredSkills.map((s) => (
+                          <Badge key={`req-${s}`} variant="info">
+                            {s}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {job.preferredSkills && job.preferredSkills.length > 0 && (
+                    <div>
+                      <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-navy-500">
+                        Preferred skills
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {job.preferredSkills.map((s) => (
+                          <Badge key={`pref-${s}`} variant="neutral">
+                            {s}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -228,6 +264,8 @@ export function JobDetails(): JSX.Element {
           onPageChange={(page) => updateFilters({ page })}
         />
       )}
+
+      {jobId && <RecommendedCandidatesSection jobId={jobId} />}
 
       <Modal
         isOpen={isDeleteOpen}

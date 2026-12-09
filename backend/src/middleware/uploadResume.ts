@@ -1,4 +1,5 @@
 import multer from "multer";
+import { isDevelopment } from "../config/env.js";
 import { ValidationError } from "../types/index.js";
 import { validateResumeFile } from "../utils/fileStorage.js";
 
@@ -22,6 +23,13 @@ export const validateUploadedFile = (
   _res: any,
   next: any
 ): void => {
+  if (!req.file && isDevelopment) {
+    console.warn(
+      `[uploadResume] Missing req.file on ${req.method} ${req.originalUrl} (content-type: ${
+        req.headers?.["content-type"] ?? "none"
+      })`
+    );
+  }
   const error = validateResumeFile(req.file);
   if (error) {
     throw new ValidationError(error);

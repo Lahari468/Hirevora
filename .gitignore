@@ -37,3 +37,6 @@ out/
 # Prisma
 prisma/dev.db
 prisma/dev.db-journal
+
+# User-uploaded files
+backend/uploads/

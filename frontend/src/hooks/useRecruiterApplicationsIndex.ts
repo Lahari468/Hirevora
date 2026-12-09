@@ -1,62 +1,62 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useAsync } from "./useAsync.js";
 import { jobService } from "../services/jobService.js";
 import { applicationService } from "../services/applicationService.js";
-import type { Job, JobApplicationListItem, PaginatedResult } from "../types/index.js";
+import type {
+  Job,
+  PaginatedResult,
+  RecruiterApplicationListItem,
+} from "../types/index.js";
 
-export interface IndexedApplication extends JobApplicationListItem {
-  job: Job;
-}
+export type IndexedApplication = RecruiterApplicationListItem;
+
+const PAGE_LIMIT = 50;
 
 /**
- * Aggregates applications across every job the recruiter owns. The backend
- * only exposes applications scoped to a single job — there's no cross-job
- * recruiter feed — so this hook fetches the recruiter's jobs (first 50,
- * the API's page-size ceiling) and each job's applications (first 50 each)
- * and joins them client-side. All data is real; it's combined from
- * multiple authorized, job-scoped calls rather than a single endpoint the
- * backend doesn't provide. Backs the Applications, Candidates, Interviews,
- * and Offers pages.
+ * Fetches applications across all jobs owned by the authenticated recruiter
+ * via GET /api/recruiters/applications (paginated at the API's 50-item
+ * page ceiling), eliminating the previous N+1 per-job fan-out. Also loads
+ * the recruiter's jobs list for analytics/filters.
  */
 export function useRecruiterApplicationsIndex() {
+  const [reloadToken, setReloadToken] = useState(0);
+
   const jobsFetcher = useCallback(
-    () => jobService.listMine({ page: 1, limit: 50, sort: "newest" }),
+    () => jobService.listMine({ page: 1, limit: PAGE_LIMIT, sort: "newest" }),
     []
   );
-  const jobsState = useAsync<PaginatedResult<Job>>(jobsFetcher, []);
+  const jobsState = useAsync<PaginatedResult<Job>>(jobsFetcher, [reloadToken]);
   const jobs = useMemo(() => jobsState.data?.items ?? [], [jobsState.data]);
-  const jobsKey = jobs.map((j) => j.id).join(",");
 
   const appsFetcher = useCallback(async () => {
-    if (jobs.length === 0) {
-      return { success: true, message: "", data: [] as IndexedApplication[] };
-    }
-    const perJob = await Promise.all(
-      jobs.map((job) =>
-        applicationService
-          .listForJob(job.id, { page: 1, limit: 50, sort: "newest" })
-          .then((res) =>
-            res.success && res.data
-              ? res.data.items.map((item): IndexedApplication => ({ ...item, job }))
-              : []
-          )
-          .catch(() => [] as IndexedApplication[])
-      )
-    );
-    return { success: true, message: "", data: perJob.flat() };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [jobsKey]);
+    const all: IndexedApplication[] = [];
+    let page = 1;
+    let totalPages = 1;
 
-  const appsState = useAsync<IndexedApplication[]>(appsFetcher, [jobsKey]);
+    do {
+      const res = await applicationService.listForRecruiter({
+        page,
+        limit: PAGE_LIMIT,
+        sort: "newest",
+      });
+      if (!res.success || !res.data) {
+        return { success: false as const, message: res.message, error: res.error };
+      }
+      all.push(...res.data.items);
+      totalPages = res.data.pagination.totalPages;
+      page += 1;
+    } while (page <= totalPages);
+
+    return { success: true, message: "", data: all };
+  }, []);
+
+  const appsState = useAsync<IndexedApplication[]>(appsFetcher, [reloadToken]);
 
   return {
     applications: appsState.data ?? [],
     jobs,
     isLoading: jobsState.isLoading || appsState.isLoading,
     error: jobsState.error ?? appsState.error,
-    refetch: () => {
-      jobsState.refetch();
-      appsState.refetch();
-    },
+    refetch: () => setReloadToken((t) => t + 1),
   };
 }

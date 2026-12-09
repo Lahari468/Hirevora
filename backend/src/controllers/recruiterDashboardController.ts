@@ -51,3 +51,25 @@ export const listJobApplications: AsyncController = async (req, res) => {
 
   ok(res, "Applications retrieved", result);
 };
+
+/**
+ * GET /api/recruiters/applications
+ * List applications across all jobs owned by the recruiter
+ */
+export const listRecruiterApplications: AsyncController = async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({
+      success: false,
+      message: "Authentication required",
+    });
+    return;
+  }
+
+  const query = applicationListQuerySchema.parse(req.query);
+  const result = await recruiterDashboardService.listRecruiterApplications(
+    req.user.id,
+    query
+  );
+
+  ok(res, "Applications retrieved", result);
+};

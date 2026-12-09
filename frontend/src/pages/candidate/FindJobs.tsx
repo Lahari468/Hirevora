@@ -10,6 +10,7 @@ import { SkeletonCard } from "../../components/ui/Skeleton.js";
 import { EmptyState } from "../../components/ui/EmptyState.js";
 import { ErrorState } from "../../components/ui/ErrorState.js";
 import { JobCard } from "../../components/candidate/JobCard.js";
+import { RecommendedJobsSection } from "../../components/candidate/RecommendedJobsSection.js";
 import { useJobs } from "../../hooks/useJobs.js";
 import { useSavedJobs } from "../../hooks/useSavedJobs.js";
 import { savedJobService } from "../../services/savedJobService.js";
@@ -60,6 +61,8 @@ export function FindJobs(): JSX.Element {
   return (
     <AppShell title="Find Jobs">
       <PageHeader title="Find your next opportunity" description="Search open roles on Hirevora." />
+
+      <RecommendedJobsSection />
 
       <form
         onSubmit={handleSearchSubmit}

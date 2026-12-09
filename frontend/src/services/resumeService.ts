@@ -1,5 +1,9 @@
 import { apiUtils } from "./api.js";
-import type { Resume } from "../types/index.js";
+import type {
+  ParsedResumeData,
+  Resume,
+  ResumeAnalysis,
+} from "../types/index.js";
 
 /**
  * /api/candidates/me/resumes/* — multipart upload uses field name "resume".
@@ -23,6 +27,21 @@ export const resumeService = {
   remove: (id: string) => apiUtils.delete<null>(`/api/candidates/me/resumes/${id}`),
 
   ownFileUrl: (id: string) => `/api/candidates/me/resumes/${id}/file`,
+
+  analyze: (id: string) =>
+    apiUtils.post<ResumeAnalysis>(`/api/candidates/me/resumes/${id}/analyze`),
+
+  getAnalysis: (id: string) =>
+    apiUtils.get<ResumeAnalysis>(`/api/candidates/me/resumes/${id}/analysis`),
+
+  updateAnalysis: (id: string, payload: ParsedResumeData) =>
+    apiUtils.patch<ResumeAnalysis>(`/api/candidates/me/resumes/${id}/analysis`, payload),
+
+  confirmSkills: (id: string, skills?: string[]) =>
+    apiUtils.post<ResumeAnalysis>(
+      `/api/candidates/me/resumes/${id}/analysis/confirm-skills`,
+      skills ? { skills } : {}
+    ),
 
   // Recruiter-facing: read-only lookup of a candidate's resume by id
   getForRecruiter: (id: string) => apiUtils.get<Resume>(`/api/recruiters/resumes/${id}`),

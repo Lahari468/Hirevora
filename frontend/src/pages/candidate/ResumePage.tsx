@@ -12,6 +12,7 @@ import { useToast } from "../../context/ToastContext.js";
 import { formatDate } from "../../lib/format.js";
 import { openAuthenticatedFile } from "../../lib/fileAccess.js";
 import { resumeService } from "../../services/resumeService.js";
+import { ResumeAnalysisSection } from "../../components/candidate/ResumeAnalysisSection.js";
 import type { ApiResponse } from "../../types/index.js";
 
 const ACCEPTED_TYPES = ".pdf,application/pdf";
@@ -151,6 +152,10 @@ export function ResumePage(): JSX.Element {
           )}
         </CardContent>
       </Card>
+
+      <div className="mt-6">
+        <ResumeAnalysisSection resumes={resumes} resumesLoading={isLoading} />
+      </div>
     </AppShell>
   );
 }
