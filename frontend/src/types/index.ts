@@ -948,3 +948,52 @@ export interface RecruiterRecommendedCandidatesResult {
   items: RecommendedCandidateItem[];
   pagination: PaginatedResult<RecommendedCandidateItem>["pagination"];
 }
+
+export type AssistantContextType = "JOB" | "APPLICATION" | "GENERAL";
+
+export type AssistantSourceType = "JOB" | "PLATFORM_DOC";
+
+export interface AssistantCitation {
+  chunkId: string;
+  sourceType: AssistantSourceType;
+  sourceId: string;
+  title: string;
+  similarity: number;
+}
+
+export interface AssistantMessage {
+  id: string;
+  sender: "USER" | "ASSISTANT";
+  content: string;
+  citations: AssistantCitation[];
+  insufficientContext: boolean;
+  createdAt: string;
+}
+
+export interface AssistantConversationSummary {
+  id: string;
+  title: string;
+  role: UserRole;
+  contextType: AssistantContextType | string | null;
+  contextId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AssistantConversationDetail extends AssistantConversationSummary {
+  messages: AssistantMessage[];
+}
+
+export interface AssistantChatRequest {
+  message: string;
+  conversationId?: string;
+  contextType?: AssistantContextType;
+  contextId?: string;
+}
+
+export interface AssistantChatResponse {
+  conversationId: string;
+  title: string;
+  userMessage: AssistantMessage;
+  assistantMessage: AssistantMessage;
+}

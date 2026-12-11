@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { MapPin, Briefcase, Wallet, GraduationCap, Bookmark, BookmarkCheck } from "lucide-react";
+import { MapPin, Briefcase, Wallet, GraduationCap, Bookmark, BookmarkCheck, Sparkles } from "lucide-react";
 import { AppShell } from "../../components/layout/AppShell.js";
 import { PageHeader } from "../../components/layout/PageHeader.js";
 import { Card, CardContent } from "../../components/ui/Card.js";
@@ -170,6 +170,25 @@ export function JobDetails(): JSX.Element {
               <p className="mt-1 text-sm text-navy-500">
                 Hiring for {formatEmploymentType(job.employmentType)} roles in {job.location}.
               </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="flex flex-col gap-3">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-accent-600" />
+                <h3 className="text-sm font-semibold text-navy-900">AI Career Assistant</h3>
+              </div>
+              <p className="text-xs text-navy-500">
+                Ask about job requirements, missing skills, or interview preparation for this role.
+              </p>
+              <Link
+                to={`/candidate/assistant?contextType=JOB&contextId=${encodeURIComponent(job.id)}&contextLabel=${encodeURIComponent(job.title)}`}
+              >
+                <Button variant="outline" className="w-full">
+                  Ask Assistant about this job
+                </Button>
+              </Link>
             </CardContent>
           </Card>
         </div>

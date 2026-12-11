@@ -18,6 +18,7 @@ import {
   ScrollText,
   Kanban,
   BarChart3,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 import type { UserRole } from "../types/index.js";
@@ -65,6 +66,7 @@ export const NAV_BY_ROLE: Record<UserRole, NavSection[]> = {
       items: [
         { label: "Notifications", path: "/candidate/notifications", icon: Bell },
         { label: "Analytics", path: "/candidate/analytics", icon: BarChart3 },
+        { label: "AI Assistant", path: "/candidate/assistant", icon: Sparkles },
       ],
     },
   ],
@@ -94,6 +96,7 @@ export const NAV_BY_ROLE: Record<UserRole, NavSection[]> = {
       items: [
         { label: "Notifications", path: "/recruiter/notifications", icon: Bell },
         { label: "Profile", path: "/recruiter/profile", icon: UserCircle },
+        { label: "AI Assistant", path: "/recruiter/assistant", icon: Sparkles },
       ],
     },
   ],
@@ -123,6 +126,7 @@ export const NAV_BY_ROLE: Record<UserRole, NavSection[]> = {
       items: [
         { label: "Audit Logs", path: "/admin/audit-logs", icon: ScrollText },
         { label: "Notifications", path: "/admin/notifications", icon: Bell },
+        { label: "AI Assistant", path: "/admin/assistant", icon: Sparkles },
       ],
     },
   ],

@@ -19,6 +19,7 @@ import { ReportDetails } from "./pages/admin/ReportDetails.js";
 import { AuditLogs } from "./pages/admin/AuditLogs.js";
 import { AdminSettingsPage } from "./pages/admin/AdminSettingsPage.js";
 import { Analytics as AdminAnalytics } from "./pages/admin/Analytics.js";
+import { AdminAssistantPage } from "./pages/admin/AssistantPage.js";
 
 // Shared (role-agnostic) pages
 import { MessagesPage } from "./pages/shared/MessagesPage.js";
@@ -37,6 +38,7 @@ import { CandidateProfilePage } from "./pages/candidate/CandidateProfilePage.js"
 import { ResumePage } from "./pages/candidate/ResumePage.js";
 import { SettingsPage as CandidateSettingsPage } from "./pages/candidate/SettingsPage.js";
 import { Analytics as CandidateAnalytics } from "./pages/candidate/Analytics.js";
+import { CandidateAssistantPage } from "./pages/candidate/AssistantPage.js";
 
 // Recruiter pages
 import { RecruiterDashboard } from "./pages/recruiter/RecruiterDashboard.js";
@@ -54,6 +56,7 @@ import { CompanyPage } from "./pages/recruiter/CompanyPage.js";
 import { RecruiterProfilePage } from "./pages/recruiter/RecruiterProfilePage.js";
 import { RecruiterSettingsPage } from "./pages/recruiter/RecruiterSettingsPage.js";
 import { Analytics as RecruiterAnalytics } from "./pages/recruiter/Analytics.js";
+import { RecruiterAssistantPage } from "./pages/recruiter/AssistantPage.js";
 
 function App(): JSX.Element {
   return (
@@ -83,6 +86,7 @@ function App(): JSX.Element {
                 <Route path="/candidate/resume" element={<ResumePage />} />
                 <Route path="/candidate/notifications" element={<NotificationsPage />} />
                 <Route path="/candidate/analytics" element={<CandidateAnalytics />} />
+                <Route path="/candidate/assistant" element={<CandidateAssistantPage />} />
                 <Route path="/candidate/settings" element={<CandidateSettingsPage />} />
               </Route>
 
@@ -104,6 +108,7 @@ function App(): JSX.Element {
                 <Route path="/recruiter/profile" element={<RecruiterProfilePage />} />
                 <Route path="/recruiter/notifications" element={<NotificationsPage />} />
                 <Route path="/recruiter/analytics" element={<RecruiterAnalytics />} />
+                <Route path="/recruiter/assistant" element={<RecruiterAssistantPage />} />
                 <Route path="/recruiter/settings" element={<RecruiterSettingsPage />} />
               </Route>
 
@@ -121,6 +126,7 @@ function App(): JSX.Element {
                 <Route path="/admin/audit-logs" element={<AuditLogs />} />
                 <Route path="/admin/notifications" element={<NotificationsPage />} />
                 <Route path="/admin/analytics" element={<AdminAnalytics />} />
+                <Route path="/admin/assistant" element={<AdminAssistantPage />} />
                 <Route path="/admin/settings" element={<AdminSettingsPage />} />
               </Route>
             </Route>
