@@ -1,0 +1,6 @@
+<svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Hirevora">
+  <rect x="7" y="7" width="5.5" height="26" rx="2.5" fill="#243B53" />
+  <rect x="27.5" y="7" width="5.5" height="26" rx="2.5" fill="#243B53" />
+  <path d="M10 15.5L20 26.5L30.25 13" stroke="#397B78" stroke-width="4.25" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="30.25" cy="10.25" r="2.5" fill="#D6A85F" />
+</svg>

@@ -90,8 +90,7 @@ export function Register(): JSX.Element {
     <div className="flex min-h-screen items-center justify-center bg-surface px-4 py-12">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center gap-2">
-          <HirevoraLogo variant="mark" />
-          <span className="text-lg font-semibold text-navy-900">Hirevora</span>
+          <HirevoraLogo variant="full" />
         </div>
 
         <div className="rounded-lg border border-surface-border bg-surface-card p-6 shadow-card">

@@ -1,10 +1,11 @@
 /** Hex equivalents of the Hirevora design tokens (tailwind.config.js), for use in recharts fills/strokes. */
 export const CHART_COLORS = {
-  navy900: "#111729",
-  navy400: "#6b7d99",
-  navy200: "#c7d0dd",
-  accent600: "#4f46e5",
-  accent300: "#a5b4fc",
+  navy900: "#243B53",
+  navy400: "#627d98",
+  navy200: "#bcccdc",
+  accent600: "#397B78",
+  accent300: "#7ec0bc",
+  gold400: "#D6A85F",
   success500: "#22c55e",
   warning500: "#f59e0b",
   danger500: "#ef4444",

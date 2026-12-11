@@ -2,6 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --hv-navy: #243B53;
+  --hv-teal: #397B78;
+  --hv-gold: #D6A85F;
+  --hv-ivory: #F5F3EE;
+  --hv-white: #FFFFFF;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -54,6 +62,7 @@ body {
   h2,
   h3,
   h4 {
+    font-family: theme("fontFamily.display");
     font-weight: 600;
     color: theme("colors.navy.900");
   }
