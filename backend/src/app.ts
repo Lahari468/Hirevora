@@ -2,7 +2,7 @@ import express, { Request, Response } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
-import { env } from "./config/env.js";
+import { env, getAllowedCorsOrigins } from "./config/env.js";
 import { CONSTANTS } from "./config/constants.js";
 import { requestLogger } from "./middleware/requestLogger.js";
 import { errorHandler } from "./middleware/errorHandler.js";
@@ -19,8 +19,15 @@ export const createApp = (): express.Application => {
 
   app.use(helmet());
 
-  const corsOptions = {
-    origin: env.FRONTEND_URL,
+  const allowedOrigins = getAllowedCorsOrigins(env);
+  const corsOptions: cors.CorsOptions = {
+    origin: (requestOrigin, callback) => {
+      if (!requestOrigin || allowedOrigins.includes(requestOrigin)) {
+        callback(null, true);
+        return;
+      }
+      callback(null, false);
+    },
     credentials: true,
     optionsSuccessStatus: 200,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],

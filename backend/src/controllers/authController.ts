@@ -3,7 +3,7 @@ import { registerSchema, loginSchema } from "../validators/authValidator.js";
 import * as authService from "../services/authService.js";
 import { created, ok } from "../utils/response.js";
 import { verifyRefreshToken } from "../utils/jwt.js";
-import { isDevelopment } from "../config/env.js";
+import { env, getRefreshCookieOptions } from "../config/env.js";
 
 const REFRESH_TOKEN_COOKIE_NAME = "refreshToken";
 
@@ -17,13 +17,7 @@ const getCookieValue = (cookieHeader: string | undefined, name: string): string 
   }
   return null;
 };
-const COOKIE_OPTIONS = {
-  httpOnly: true,
-  secure: !isDevelopment,
-  sameSite: "strict" as const,
-  maxAge: 7 * 24 * 60 * 60 * 1000,
-  path: "/",
-};
+const COOKIE_OPTIONS = getRefreshCookieOptions(env);
 
 /**
  * POST /api/auth/register
@@ -103,10 +97,8 @@ export const refresh: AsyncController = async (req, res) => {
  * Logout user by clearing refresh token cookie
  */
 export const logout: AsyncController = async (_req, res) => {
-  res.clearCookie(REFRESH_TOKEN_COOKIE_NAME, {
-    httpOnly: true,
-    path: "/",
-  });
+  const { maxAge: _maxAge, ...clearOptions } = COOKIE_OPTIONS;
+  res.clearCookie(REFRESH_TOKEN_COOKIE_NAME, clearOptions);
 
   ok(res, "Logged out successfully");
 };

@@ -3,13 +3,43 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
-const envSchema = z
+const optionalBooleanFromEnv = z
+  .union([z.boolean(), z.enum(["true", "false", ""])])
+  .optional()
+  .transform((val) => {
+    if (val === undefined || val === "") return undefined;
+    if (typeof val === "boolean") return val;
+    return val === "true";
+  });
+
+const PLACEHOLDER_SECRET_MARKERS = [
+  "your_secret_key",
+  "your_refresh_secret",
+  "change_this",
+  "changeme",
+];
+
+function isValidHttpOrigin(value: string): boolean {
+  if (value === "*") return false;
+  try {
+    const url = new URL(value);
+    return (
+      (url.protocol === "http:" || url.protocol === "https:") &&
+      url.origin === value.replace(/\/+$/, "")
+    );
+  } catch {
+    return false;
+  }
+}
+
+export const envSchema = z
   .object({
     NODE_ENV: z
       .enum(["development", "production", "test"])
       .default("development"),
     PORT: z.coerce.number().default(5000),
     FRONTEND_URL: z.string().url().default("http://localhost:5173"),
+    CORS_ORIGINS: z.string().optional().default(""),
     DATABASE_URL: z.string().url().optional(),
     JWT_SECRET: z
       .string()
@@ -19,6 +49,8 @@ const envSchema = z
       .min(32, "JWT_REFRESH_SECRET must be at least 32 characters"),
     JWT_ACCESS_EXPIRES_IN: z.string().default("15m"),
     JWT_REFRESH_EXPIRES_IN: z.string().default("7d"),
+    COOKIE_SAME_SITE: z.enum(["strict", "lax", "none"]).optional(),
+    COOKIE_SECURE: optionalBooleanFromEnv,
     STORAGE_PROVIDER: z.enum(["local", "s3"]).default("local"),
     S3_BUCKET: z.string().optional(),
     S3_REGION: z.string().default("auto"),
@@ -36,6 +68,33 @@ const envSchema = z
     AI_EMBEDDING_DIMENSIONS: z.coerce.number().int().min(64).max(3072).default(768),
   })
   .superRefine((data, ctx) => {
+    const effectiveSameSite = data.COOKIE_SAME_SITE ?? "strict";
+    const effectiveSecure =
+      data.COOKIE_SECURE ?? data.NODE_ENV === "production";
+
+    if (effectiveSameSite === "none" && !effectiveSecure) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["COOKIE_SECURE"],
+        message: "COOKIE_SECURE must be true when COOKIE_SAME_SITE=none",
+      });
+    }
+
+    if (data.CORS_ORIGINS) {
+      const origins = data.CORS_ORIGINS.split(",")
+        .map((o) => o.trim())
+        .filter(Boolean);
+      for (const origin of origins) {
+        if (!isValidHttpOrigin(origin)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["CORS_ORIGINS"],
+            message: `Invalid CORS origin '${origin}'. Explicit http(s) origin required; wildcards are disallowed.`,
+          });
+        }
+      }
+    }
+
     if (data.STORAGE_PROVIDER === "s3") {
       if (!data.S3_BUCKET) {
         ctx.addIssue({
@@ -59,9 +118,93 @@ const envSchema = z
         });
       }
     }
+
+    if (data.NODE_ENV === "production") {
+      if (!data.DATABASE_URL) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["DATABASE_URL"],
+          message: "DATABASE_URL is required in production",
+        });
+      }
+
+      if (data.STORAGE_PROVIDER !== "s3") {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["STORAGE_PROVIDER"],
+          message:
+            "STORAGE_PROVIDER must be 's3' in production (local disk storage is not allowed)",
+        });
+      }
+
+      for (const [key, val] of [
+        ["JWT_SECRET", data.JWT_SECRET],
+        ["JWT_REFRESH_SECRET", data.JWT_REFRESH_SECRET],
+      ] as const) {
+        const lower = val.toLowerCase();
+        if (PLACEHOLDER_SECRET_MARKERS.some((m) => lower.includes(m))) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [key],
+            message: `${key} must not use a placeholder value in production`,
+          });
+        }
+      }
+
+      const aiEnabled =
+        data.AI_PROVIDER !== "none" ||
+        (data.AI_EMBEDDING_PROVIDER !== undefined &&
+          data.AI_EMBEDDING_PROVIDER !== "none");
+      if (aiEnabled && !data.AI_API_KEY?.trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["AI_API_KEY"],
+          message:
+            "AI_API_KEY is required in production when AI_PROVIDER or AI_EMBEDDING_PROVIDER is enabled",
+        });
+      }
+    }
   });
 
-const parsedEnv = envSchema.safeParse(process.env);
+export type EnvConfig = z.infer<typeof envSchema>;
+
+export function parseEnv(rawEnv: NodeJS.ProcessEnv) {
+  return envSchema.safeParse(rawEnv);
+}
+
+export function getAllowedCorsOrigins(config: Pick<EnvConfig, "FRONTEND_URL" | "CORS_ORIGINS">): string[] {
+  const set = new Set<string>();
+  set.add(new URL(config.FRONTEND_URL).origin);
+  if (config.CORS_ORIGINS) {
+    for (const part of config.CORS_ORIGINS.split(",")) {
+      const trimmed = part.trim().replace(/\/+$/, "");
+      if (trimmed) set.add(trimmed);
+    }
+  }
+  return Array.from(set);
+}
+
+export function getRefreshCookieOptions(
+  config: Pick<EnvConfig, "NODE_ENV" | "COOKIE_SAME_SITE" | "COOKIE_SECURE">
+): {
+  httpOnly: true;
+  secure: boolean;
+  sameSite: "strict" | "lax" | "none";
+  path: string;
+  maxAge: number;
+} {
+  const sameSite = config.COOKIE_SAME_SITE ?? "strict";
+  const secure = config.COOKIE_SECURE ?? config.NODE_ENV === "production";
+  return {
+    httpOnly: true,
+    secure,
+    sameSite,
+    path: "/",
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  };
+}
+
+const parsedEnv = parseEnv(process.env);
 
 if (!parsedEnv.success) {
   console.error("❌ Invalid environment variables:");
