@@ -1,6 +1,7 @@
 import { JobStatus, Prisma } from "@prisma/client";
 import { NotFoundError, ConflictError, ValidationError } from "../types/index.js";
 import { prisma } from "../utils/prismaClient.js";
+import { normalizeSkillList } from "../utils/skillNormalizer.js";
 import type {
   CreateJobRequest,
   UpdateJobRequest,
@@ -95,42 +96,36 @@ async function syncJobSkills(
   requiredSkills: string[],
   preferredSkills: string[]
 ): Promise<void> {
-  const reqDedup = new Map<string, string>();
-  for (const s of requiredSkills) {
-    const trimmed = s.trim();
-    const key = trimmed.toLowerCase();
-    if (trimmed && !reqDedup.has(key)) reqDedup.set(key, trimmed);
-  }
-
-  const prefDedup = new Map<string, string>();
-  for (const s of preferredSkills) {
-    const trimmed = s.trim();
-    const key = trimmed.toLowerCase();
-    if (trimmed && !reqDedup.has(key) && !prefDedup.has(key)) {
-      prefDedup.set(key, trimmed);
-    }
-  }
-
-  const allEntries: Array<{ name: string; key: string; isRequired: boolean }> = [
-    ...Array.from(reqDedup.entries()).map(([key, name]) => ({
-      name,
-      key,
-      isRequired: true,
-    })),
-    ...Array.from(prefDedup.entries()).map(([key, name]) => ({
-      name,
-      key,
-      isRequired: false,
-    })),
-  ];
-
   await tx.jobSkill.deleteMany({ where: { jobId } });
 
-  if (allEntries.length === 0) return;
+  if (requiredSkills.length === 0 && preferredSkills.length === 0) return;
 
   const existingSkills = await tx.skill.findMany({
     select: { id: true, name: true },
   });
+  const existingDbNames = existingSkills.map((s) => s.name);
+
+  const reqNormalized = normalizeSkillList(requiredSkills, existingDbNames);
+  const reqKeys = new Set(reqNormalized.map((s) => s.toLowerCase()));
+  const prefNormalized = normalizeSkillList(preferredSkills, existingDbNames).filter(
+    (s) => !reqKeys.has(s.toLowerCase())
+  );
+
+  const allEntries: Array<{ name: string; key: string; isRequired: boolean }> = [
+    ...reqNormalized.map((name) => ({
+      name,
+      key: name.toLowerCase(),
+      isRequired: true,
+    })),
+    ...prefNormalized.map((name) => ({
+      name,
+      key: name.toLowerCase(),
+      isRequired: false,
+    })),
+  ];
+
+  if (allEntries.length === 0) return;
+
   const skillIdByKey = new Map<string, string>(
     existingSkills.map((s) => [s.name.toLowerCase(), s.id])
   );

@@ -1,3 +1,5 @@
+import { normalizeSkillName } from "../utils/skillNormalizer.js";
+
 export interface MatchBreakdownComponent {
   score: number;
   weight: number;
@@ -81,6 +83,11 @@ export function computeSemanticComponent(
   };
 }
 
+function canonicalSkillKey(raw: string): string {
+  const canonical = normalizeSkillName(raw);
+  return (canonical ?? raw.trim()).toLowerCase();
+}
+
 export function computeSkillOverlapComponent(
   candidateConfirmedSkills: string[],
   jobRequiredSkills: string[],
@@ -94,27 +101,31 @@ export function computeSkillOverlapComponent(
   note?: string;
 } {
   const candidateSet = new Set(
-    candidateConfirmedSkills.map((s) => s.trim().toLowerCase()).filter(Boolean)
+    candidateConfirmedSkills.map(canonicalSkillKey).filter(Boolean)
   );
   const hasConfirmedCandidateSkills = candidateSet.size > 0;
 
-  const reqUnique = Array.from(
-    new Map(
-      jobRequiredSkills
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .map((s) => [s.toLowerCase(), s])
-    ).values()
-  );
-  const prefUnique = Array.from(
-    new Map(
-      jobPreferredSkills
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .filter((s) => !reqUnique.some((r) => r.toLowerCase() === s.toLowerCase()))
-        .map((s) => [s.toLowerCase(), s])
-    ).values()
-  );
+  const reqMap = new Map<string, string>();
+  for (const raw of jobRequiredSkills) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const key = canonicalSkillKey(trimmed);
+    if (!reqMap.has(key)) {
+      reqMap.set(key, normalizeSkillName(trimmed) ?? trimmed);
+    }
+  }
+  const reqUnique = Array.from(reqMap.values());
+
+  const prefMap = new Map<string, string>();
+  for (const raw of jobPreferredSkills) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const key = canonicalSkillKey(trimmed);
+    if (!reqMap.has(key) && !prefMap.has(key)) {
+      prefMap.set(key, normalizeSkillName(trimmed) ?? trimmed);
+    }
+  }
+  const prefUnique = Array.from(prefMap.values());
 
   if (reqUnique.length === 0 && prefUnique.length === 0) {
     return {
@@ -142,7 +153,7 @@ export function computeSkillOverlapComponent(
 
   for (const skill of reqUnique) {
     totalWeight += 2;
-    if (candidateSet.has(skill.toLowerCase())) {
+    if (candidateSet.has(canonicalSkillKey(skill))) {
       matchedWeight += 2;
       matchedSkills.push(skill);
     } else {
@@ -152,7 +163,7 @@ export function computeSkillOverlapComponent(
 
   for (const skill of prefUnique) {
     totalWeight += 1;
-    if (candidateSet.has(skill.toLowerCase())) {
+    if (candidateSet.has(canonicalSkillKey(skill))) {
       matchedWeight += 1;
       matchedSkills.push(skill);
     } else {

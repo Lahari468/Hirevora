@@ -96,4 +96,44 @@ describe("Phase 30 — Hybrid Matching Engine", () => {
     });
     expect(over.breakdown.experienceFit.score).toBe(80);
   });
+
+  it("matches canonical skill aliases case-insensitively across candidate and job skills", () => {
+    const result = evaluateHybridMatch({
+      cosineSimilarity: 0.8,
+      candidateConfirmedSkills: ["React", "node", "POSTGRES", "JS"],
+      jobRequiredSkills: ["React.js", "Node.js", "PostgreSQL"],
+      jobPreferredSkills: ["JavaScript"],
+      candidateExperienceYears: 3,
+      jobExperienceMin: 2,
+      jobExperienceMax: 5,
+    });
+
+    expect(result.breakdown.skillOverlap.score).toBe(100);
+    expect(result.matchedSkills).toEqual([
+      "React",
+      "Node.js",
+      "PostgreSQL",
+      "JavaScript",
+    ]);
+    expect(result.missingRequiredSkills).toEqual([]);
+    expect(result.missingPreferredSkills).toEqual([]);
+  });
+
+  it("deduplicates duplicate aliases in the same list and prioritizes required over preferred aliases", () => {
+    const result = evaluateHybridMatch({
+      cosineSimilarity: 0.5,
+      candidateConfirmedSkills: ["React"],
+      jobRequiredSkills: ["React", "React.js", "reactjs"],
+      jobPreferredSkills: ["react.js", "Docker"],
+      candidateExperienceYears: 3,
+      jobExperienceMin: 2,
+      jobExperienceMax: 5,
+    });
+
+    // Required: React (2), Preferred: Docker (1) => matched 2 / 3 = 66.7
+    expect(result.breakdown.skillOverlap.score).toBe(66.7);
+    expect(result.matchedSkills).toEqual(["React"]);
+    expect(result.missingRequiredSkills).toEqual([]);
+    expect(result.missingPreferredSkills).toEqual(["Docker"]);
+  });
 });

@@ -240,4 +240,78 @@ describe("Phase 30.2 Task 1B — Job Skill Management & Experience Range", () =>
     expect(txJobSkillDeleteMany).not.toHaveBeenCalled();
     expect(res.body.data.requiredSkills).toEqual(["React"]);
   });
+
+  it("normalizes aliases, deduplicates duplicate aliases, and prioritizes required over preferred aliases on update", async () => {
+    mockFn(prisma.job.findUnique).mockResolvedValueOnce({
+      id: JOB_ID,
+      recruiterId: RECRUITER_A,
+      status: "DRAFT",
+      experienceMin: 1,
+      experienceMax: 3,
+      skills: [],
+    });
+
+    const txJobUpdate = vi.fn().mockResolvedValue({ id: JOB_ID });
+    const txJobSkillDeleteMany = vi.fn().mockResolvedValue({ count: 0 });
+    const txSkillFindMany = vi.fn().mockResolvedValue([
+      { id: "skill-react", name: "React" },
+      { id: "skill-node", name: "Node.js" },
+      { id: "skill-pg", name: "PostgreSQL" },
+      { id: "skill-js", name: "JavaScript" },
+    ]);
+    const txSkillCreate = vi.fn();
+    const txJobSkillCreateMany = vi.fn().mockResolvedValue({ count: 4 });
+    const txJobFindUniqueOrThrow = vi.fn().mockResolvedValue({
+      id: JOB_ID,
+      title: "Full Stack Developer",
+      description: "Build modern full-stack web applications with TypeScript.",
+      location: "Remote",
+      employmentType: "FULL_TIME",
+      experienceMin: 1,
+      experienceMax: 3,
+      salaryMin: null,
+      salaryMax: null,
+      status: "DRAFT",
+      companyId: COMPANY_ID,
+      recruiterId: RECRUITER_A,
+      createdAt: new Date(),
+      company: { id: COMPANY_ID, name: "Acme" },
+      recruiter: { id: RECRUITER_A, name: "Recruiter" },
+      skills: [
+        { isRequired: true, skill: { id: "skill-react", name: "React" } },
+        { isRequired: true, skill: { id: "skill-node", name: "Node.js" } },
+        { isRequired: false, skill: { id: "skill-pg", name: "PostgreSQL" } },
+        { isRequired: false, skill: { id: "skill-js", name: "JavaScript" } },
+      ],
+    });
+
+    mockFn(prisma.$transaction).mockImplementationOnce(async (cb: (tx: unknown) => Promise<unknown>) =>
+      cb({
+        job: { update: txJobUpdate, findUniqueOrThrow: txJobFindUniqueOrThrow },
+        skill: { findMany: txSkillFindMany, create: txSkillCreate },
+        jobSkill: { deleteMany: txJobSkillDeleteMany, createMany: txJobSkillCreateMany },
+      })
+    );
+
+    const ownerToken = generateAccessToken(RECRUITER_A, "RECRUITER");
+    const res = await request(app)
+      .put(`/api/jobs/${JOB_ID}`)
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({
+        requiredSkills: ["React.js", "reactjs", "node"],
+        preferredSkills: ["React", "postgres", "JS"],
+      });
+
+    expect(res.status).toBe(200);
+    expect(txSkillCreate).not.toHaveBeenCalled();
+    expect(txJobSkillCreateMany).toHaveBeenCalledWith({
+      data: [
+        { jobId: JOB_ID, skillId: "skill-react", isRequired: true },
+        { jobId: JOB_ID, skillId: "skill-node", isRequired: true },
+        { jobId: JOB_ID, skillId: "skill-pg", isRequired: false },
+        { jobId: JOB_ID, skillId: "skill-js", isRequired: false },
+      ],
+      skipDuplicates: true,
+    });
+  });
 });
