@@ -18,6 +18,7 @@ import messageRoutes from "./messageRoutes.js";
 import feedbackRoutes from "./feedbackRoutes.js";
 import reportRoutes from "./reportRoutes.js";
 import adminReportRoutes from "./adminReportRoutes.js";
+import assistantRoutes from "./assistantRoutes.js";
 
 const router = Router();
 
@@ -86,5 +87,8 @@ router.use("/admin", adminAnalyticsRoutes);
 router.use("/admin", adminReportRoutes);
 
 router.use("/candidates/me/saved-jobs", savedJobRoutes);
+
+// Assistant RAG routes
+router.use("/assistant", assistantRoutes);
 
 export default router;

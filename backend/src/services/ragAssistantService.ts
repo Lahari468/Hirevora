@@ -24,7 +24,7 @@ const assistantLlmResponseSchema = z.object({
   insufficientContext: z.boolean().default(false),
 });
 
-export type AssistantContextType = "JOB" | "GENERAL";
+export type AssistantContextType = "JOB" | "APPLICATION" | "GENERAL";
 
 export interface SendAssistantMessageInput {
   userId: string;
@@ -142,15 +142,17 @@ function validateAndMapCitations(
   allowedSources: AssembledRagSourceRef[]
 ): AssistantCitation[] {
   const allowedById = new Map(allowedSources.map((s) => [s.chunkId, s]));
-  const seen = new Set<string>();
+  const seenSources = new Set<string>();
   const citations: AssistantCitation[] = [];
 
   for (const id of citedChunkIds) {
     const trimmed = id.trim();
-    if (!trimmed || seen.has(trimmed)) continue;
+    if (!trimmed) continue;
     const match = allowedById.get(trimmed);
     if (!match) continue; // Discard arbitrary or hallucinated chunk IDs
-    seen.add(trimmed);
+    const sourceKey = `${match.sourceType}:${match.sourceId}`;
+    if (seenSources.has(sourceKey)) continue; // Deduplicate multiple chunks from same source
+    seenSources.add(sourceKey);
     citations.push({
       chunkId: match.chunkId,
       sourceType: match.sourceType,
@@ -326,6 +328,62 @@ export async function deleteAssistantConversation(
   });
 }
 
+async function resolveAuthorizedApplicationScope(
+  applicationId: string,
+  userId: string,
+  role: UserRole
+): Promise<{ contextJobId?: string; applicationFactLine: string }> {
+  if (role === "ADMIN") {
+    throw new AuthorizationError(
+      "Administrators cannot access private application records via RAG"
+    );
+  }
+
+  const application = await prisma.application.findUnique({
+    where: { id: applicationId },
+    select: {
+      id: true,
+      status: true,
+      jobId: true,
+      appliedAt: true,
+      candidate: { select: { userId: true } },
+      job: { select: { id: true, title: true, status: true, recruiterId: true } },
+    },
+  });
+
+  if (!application) {
+    throw new NotFoundError("Application not found");
+  }
+
+  if (role === "CANDIDATE") {
+    if (application.candidate.userId !== userId) {
+      throw new AuthorizationError(
+        "You do not have permission to access this application"
+      );
+    }
+    const contextJobId =
+      application.job?.status === "OPEN" ? application.job.id : undefined;
+    return {
+      contextJobId,
+      applicationFactLine: `Scoped Application: id=${application.id}, status=${application.status}, jobTitle=${
+        application.job?.title ?? "Unavailable"
+      }`,
+    };
+  }
+
+  // RECRUITER
+  if (!application.job || application.job.recruiterId !== userId) {
+    throw new AuthorizationError(
+      "You can only access applications for jobs you own"
+    );
+  }
+
+  return {
+    contextJobId: application.job.id,
+    applicationFactLine: `Scoped Application: id=${application.id}, status=${application.status}, jobTitle=${application.job.title}`,
+  };
+}
+
 /**
  * Runs pre-authorized RAG retrieval, builds structured facts, generates a
  * grounded Gemini answer with verified citations, and persists messages
@@ -370,8 +428,23 @@ export async function sendAssistantMessage(
     "GENERAL";
   const effectiveContextId =
     input.contextId ?? existingConversation?.contextId ?? undefined;
-  const contextJobId =
+
+  let contextJobId =
     effectiveContextType === "JOB" ? effectiveContextId : undefined;
+  let applicationFactLine: string | null = null;
+
+  if (effectiveContextType === "APPLICATION") {
+    if (!effectiveContextId) {
+      throw new ValidationError("contextId is required for APPLICATION context");
+    }
+    const appScope = await resolveAuthorizedApplicationScope(
+      effectiveContextId,
+      input.userId,
+      input.role
+    );
+    contextJobId = appScope.contextJobId;
+    applicationFactLine = appScope.applicationFactLine;
+  }
 
   // Always revalidate contextual access on every turn (never trust prior turns blindly)
   const [retrievedChunks, structuredFacts] = await Promise.all([
@@ -385,9 +458,12 @@ export async function sendAssistantMessage(
   ]);
 
   const assembled = assembleRagContext(structuredFacts, retrievedChunks);
+  const structuredFactsText = applicationFactLine
+    ? `${assembled.structuredFactsText}\n${applicationFactLine}`
+    : assembled.structuredFactsText;
 
   const userPrompt = buildAssistantUserPrompt(
-    assembled.structuredFactsText,
+    structuredFactsText,
     assembled.untrustedDocumentsText,
     history,
     trimmedMessage
