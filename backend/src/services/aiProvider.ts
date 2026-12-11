@@ -482,3 +482,62 @@ export function getResumeParserProvider(): ResumeParserProvider {
 
   return new OpenAiResumeParserProvider();
 }
+
+/**
+ * Reusable Gemini JSON text-generation helper sharing the configured model,
+ * x-goog-api-key auth, timeout, bounded retries, and safe error mapping.
+ */
+export async function generateGeminiJsonContent(
+  systemPrompt: string,
+  userPrompt: string,
+  options: { temperature?: number } = {}
+): Promise<string> {
+  if (env.AI_PROVIDER === "none" || !env.AI_API_KEY) {
+    throw new AppError(
+      503,
+      "AI_NOT_CONFIGURED",
+      "AI text generation provider is not configured. Set AI_PROVIDER and AI_API_KEY in backend environment."
+    );
+  }
+
+  const baseUrl = (
+    env.AI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta"
+  ).replace(/\/$/, "");
+  const model = env.AI_MODEL || "gemini-3.5-flash-lite";
+  const endpointUrl = `${baseUrl}/models/${encodeURIComponent(model)}:generateContent`;
+
+  const response = await executeProviderFetch("gemini", endpointUrl, model, () => ({
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": env.AI_API_KEY || "",
+    },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: systemPrompt }] },
+      contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+      generationConfig: {
+        temperature: options.temperature ?? 0.1,
+        responseMimeType: "application/json",
+      },
+    }),
+    signal: AbortSignal.timeout(env.AI_TIMEOUT_MS),
+  }));
+
+  if (!response.ok) {
+    throw await buildHttpProviderError("gemini", endpointUrl, model, response);
+  }
+
+  const body = (await response.json()) as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  };
+  const content = body.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!content) {
+    throw new AppError(
+      502,
+      "AI_INVALID_RESPONSE",
+      "AI provider returned an empty response"
+    );
+  }
+
+  return content;
+}
