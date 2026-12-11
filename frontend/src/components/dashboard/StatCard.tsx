@@ -21,7 +21,7 @@ export function StatCard({ label, value, icon, trend, comparison }: StatCardProp
           </span>
         )}
       </div>
-      <p className="mt-3 text-2xl font-semibold text-navy-900">{value}</p>
+      <p className="font-display mt-3 text-2xl font-bold tabular-nums text-navy-900">{value}</p>
       {(trend || comparison) && (
         <div className="mt-2 flex items-center gap-1.5 text-xs">
           {trend && (

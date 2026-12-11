@@ -53,7 +53,7 @@ export function Topbar({ title, onOpenMobileNav }: TopbarProps): JSX.Element {
   }, [user]);
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-surface-border bg-white px-4 sm:px-6">
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-surface-border bg-surface-card/95 px-4 backdrop-blur-sm sm:px-6">
       <button
         type="button"
         onClick={onOpenMobileNav}
@@ -63,7 +63,7 @@ export function Topbar({ title, onOpenMobileNav }: TopbarProps): JSX.Element {
         <Menu className="h-5 w-5" />
       </button>
 
-      {title && <h1 className="truncate text-base font-semibold text-navy-900">{title}</h1>}
+      {title && <h1 className="font-display truncate text-base font-semibold text-navy-900">{title}</h1>}
 
       <div className="ml-auto flex items-center gap-2">
         {user && (

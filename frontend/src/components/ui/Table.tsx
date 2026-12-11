@@ -28,7 +28,7 @@ export function Table<T>({
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[560px] text-left text-sm">
-        <thead>
+        <thead className="bg-surface-subtle">
           <tr className="border-b border-surface-border">
             {columns.map((col) => (
               <th
@@ -53,8 +53,8 @@ export function Table<T>({
               key={rowKey(row)}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
               className={cn(
-                "border-b border-surface-border last:border-0",
-                onRowClick && "cursor-pointer hover:bg-surface-muted"
+                "border-b border-surface-border transition-colors last:border-0",
+                onRowClick ? "cursor-pointer hover:bg-surface-muted" : "hover:bg-surface-subtle/60"
               )}
             >
               {columns.map((col) => (

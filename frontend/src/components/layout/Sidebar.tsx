@@ -31,8 +31,8 @@ function NavLinkItem({
         cn(
           "focus-ring flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors",
           isActive
-            ? "bg-white/10 text-white"
-            : "text-navy-300 hover:bg-white/5 hover:text-white"
+            ? "bg-accent-600/25 text-white ring-1 ring-accent-400/40"
+            : "text-navy-200 hover:bg-white/5 hover:text-white"
         )
       }
     >
@@ -49,7 +49,7 @@ export function Sidebar({ role, isMobileOpen, onCloseMobile }: SidebarProps): JS
 
   const content = (
     <div className="flex h-full flex-col bg-navy-900 text-white">
-      <div className="flex items-center justify-between px-4 py-4">
+      <div className="flex items-center justify-between border-b border-white/10 px-4 py-4">
         <HirevoraLogo variant="full" tone="reversed" />
         <button
           type="button"

@@ -89,8 +89,11 @@ export function Register(): JSX.Element {
   return (
     <div className="flex min-h-screen items-center justify-center bg-surface px-4 py-12">
       <div className="w-full max-w-sm">
-        <div className="mb-8 flex flex-col items-center gap-2">
+        <div className="mb-8 flex flex-col items-center gap-1.5 text-center">
           <HirevoraLogo variant="full" />
+          <p className="text-xs font-medium text-navy-500">
+            Recruitment Intelligence &amp; Applicant Tracking
+          </p>
         </div>
 
         <div className="rounded-lg border border-surface-border bg-surface-card p-6 shadow-card">
