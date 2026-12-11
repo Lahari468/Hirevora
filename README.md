@@ -2,7 +2,6 @@
 
 **Hirevora** is a full-stack Recruitment & Applicant Tracking System (ATS) built with React, TypeScript, Node.js, Express, PostgreSQL (`pgvector`), and Prisma, featuring AI-powered resume parsing, hybrid semantic + skill job matching, and a grounded RAG recruitment assistant.
 
----
 
 ## Key Capabilities
 
