@@ -72,8 +72,8 @@ This applies all 7 migrations in `backend/prisma/migrations/`, including `pgvect
 
 ### Service Settings
 - **Root directory**: `backend`
-- **Runtime**: Node (20+)
-- **Build command**: `npm ci && npm run build` *(runs `prisma generate && tsc -p tsconfig.build.json`)*
+- **Runtime**: Node 22 LTS (pinned via `.node-version` and `backend/package.json` `engines.node: "22.x"`)
+- **Build command**: `npm ci --include=dev && npm run build` *(uses `--include=dev` so `typescript`, `@types/node`, and `prisma` are installed even when `NODE_ENV=production` is set; runs `prisma generate && tsc -p tsconfig.build.json`)*
 - **Pre-deploy command** *(if using Render paid plan pre-deploy hook)*: `npx prisma migrate deploy`
 - **Start command**: `npm start` *(runs `node dist/server.js` and binds to Render's injected `PORT`)*
 - **Health check path**: `/api/health` *(returns `200`; skipped by API rate limiter. `GET /health` also returns `200 { "status": "ok" }`)*
