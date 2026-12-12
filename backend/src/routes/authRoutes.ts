@@ -33,6 +33,14 @@ const loginLimiter = rateLimit({
   handler: authRateLimitHandler,
 });
 
+const demoSessionLimiter = rateLimit({
+  windowMs: CONSTANTS.AUTH_RATE_LIMIT_WINDOW_MS,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: authRateLimitHandler,
+});
+
 /**
  * Auth routes
  */
@@ -40,6 +48,8 @@ const loginLimiter = rateLimit({
 router.post("/register", registerLimiter, asyncHandler(authController.register));
 
 router.post("/login", loginLimiter, asyncHandler(authController.login));
+
+router.post("/demo-session", demoSessionLimiter, asyncHandler(authController.demoSession));
 
 router.post("/refresh", asyncHandler(authController.refresh));
 

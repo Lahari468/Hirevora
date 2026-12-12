@@ -15,6 +15,7 @@ interface AuthContextValue {
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (payload: LoginPayload) => Promise<User>;
+  demoLogin: (role: "CANDIDATE" | "RECRUITER") => Promise<User>;
   register: (payload: RegisterPayload) => Promise<User>;
   logout: () => Promise<void>;
 }
@@ -75,6 +76,16 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
     return res.data.user;
   }, []);
 
+  const demoLogin = useCallback(async (role: "CANDIDATE" | "RECRUITER"): Promise<User> => {
+    const res = await authService.demoLogin(role);
+    if (!res.success || !res.data) {
+      throw isApiResponse(res) ? res : new Error("Demo access is unavailable");
+    }
+    localStorage.setItem(ACCESS_TOKEN_KEY, res.data.accessToken);
+    setUser(res.data.user);
+    return res.data.user;
+  }, []);
+
   const logout = useCallback(async (): Promise<void> => {
     try {
       await authService.logout();
@@ -90,10 +101,11 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
       isLoading,
       isAuthenticated: user !== null,
       login,
+      demoLogin,
       register,
       logout,
     }),
-    [user, isLoading, login, register, logout]
+    [user, isLoading, login, demoLogin, register, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

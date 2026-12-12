@@ -10,6 +10,8 @@ import {
 import { Button } from "../components/ui/Button.js";
 import { HirevoraLogo } from "../components/brand/HireVoraLogo.js";
 
+const DEMO_ACCESS_ENABLED = import.meta.env.VITE_ENABLE_DEMO_ACCESS === "true";
+
 const FEATURES = [
   {
     icon: Search,
@@ -80,6 +82,11 @@ export function Home(): JSX.Element {
               Hire talent
             </Button>
           </Link>
+          {DEMO_ACCESS_ENABLED && (
+            <Link to="/login">
+              <Button variant="ghost" size="lg">Explore demo</Button>
+            </Link>
+          )}
         </div>
       </section>
 

@@ -45,7 +45,7 @@ Never run `prisma migrate dev` or `prisma db push` against staging/production. R
 cd backend
 npx prisma migrate deploy
 ```
-This applies all 7 migrations in `backend/prisma/migrations/`, including `pgvector`, `CandidateEmbedding`, `JobEmbedding`, and `RagDocumentChunk` (768-dimensional `vector(768)` columns and HNSW cosine indexes).
+This applies all committed migrations in `backend/prisma/migrations/`, including `pgvector`, `CandidateEmbedding`, `JobEmbedding`, and `RagDocumentChunk` (768-dimensional `vector(768)` columns and HNSW cosine indexes).
 
 ---
 
@@ -75,7 +75,7 @@ This applies all 7 migrations in `backend/prisma/migrations/`, including `pgvect
 - **Runtime**: Node 22 LTS (pinned via `.node-version` and `backend/package.json` `engines.node: "22.x"`)
 - **Build command**: `npm ci --include=dev && npm run build` *(uses `--include=dev` so `typescript`, `@types/node`, and `prisma` are installed even when `NODE_ENV=production` is set; runs `prisma generate && tsc -p tsconfig.build.json`)*
 - **Pre-deploy command** *(if using Render paid plan pre-deploy hook)*: `npx prisma migrate deploy`
-- **Start command**: `npm start` *(runs `node dist/server.js` and binds to Render's injected `PORT`)*
+- **Start command**: `npm start` *(runs `prisma migrate deploy` before `node dist/server.js`, then binds to Render's injected `PORT`)*
 - **Health check path**: `/api/health` *(returns `200`; skipped by API rate limiter. `GET /health` also returns `200 { "status": "ok" }`)*
 
 ### Backend Environment Variables
@@ -115,6 +115,35 @@ This applies all 7 migrations in `backend/prisma/migrations/`, including `pgvect
 | --- | --- | --- |
 | `ENABLE_DEMO_SEED` | Optional | Must be `false` (or unset) in production |
 | `ENABLE_DEMO_ADMIN` | Optional | Must be `false` (or unset) in production |
+
+### Optional Production Demo Data
+
+The regular `prisma:seed` command remains forbidden in production. A separate command is available for a one-time, operator-initiated additive seed; it is never part of Render startup. No production seeding was run for this change.
+
+Before insertion:
+
+1. Confirm all pending migrations have been applied using the normal reviewed production release process, and verify `pgvector` is available.
+2. Take and verify a Neon backup/restore point. Decide on a stable namespace such as `hirevora-public-demo-v1`; changing it creates another separate demo dataset.
+3. Run the seed only from a trusted operator environment with the production `DATABASE_URL` supplied through a secret manager. Do not paste it into source, logs, chat, or shell history. The password is a random private value of at least 32 characters and is never logged or shown in the UI.
+
+```bash
+cd backend
+NODE_ENV=production \
+ENABLE_PRODUCTION_DEMO_SEED=true \
+CONFIRM_PRODUCTION_DEMO_SEED=true \
+DEMO_DATA_NAMESPACE=hirevora-public-demo-v1 \
+PRODUCTION_DEMO_PASSWORD='<private random value of at least 32 characters>' \
+npm run prisma:seed:production-demo
+```
+
+The two independent flags, production mode, stable namespace, and password are all required. The transaction serializes reruns for the namespace, uses deterministic IDs, rejects reserved email/application collisions, and performs create-only inserts. It never updates or deletes existing rows. Review the returned created/existing counts; any collision or failed verification rolls the transaction back. The legacy seed flags above remain disabled.
+
+Only after reviewing the inserted dataset, explicitly enable both access gates:
+
+- Backend Render environment: `ENABLE_PUBLIC_DEMO_ACCESS=true` and the same `DEMO_DATA_NAMESPACE`.
+- Frontend build environment: `VITE_ENABLE_DEMO_ACCESS=true`, then deploy that frontend build through the normal review process.
+
+The entry point provides only Candidate and Recruiter demo sessions. Every write-method API request from a demo token is blocked except demo session creation, refresh, and logout. Recommendation endpoints are also disabled for demos because their current GET implementations can write embeddings. Candidate applications are account-scoped, recruiter listings are company/job-owner scoped, and real candidates are prevented from applying to demo listings. There is no Admin demo: Admin dashboards and moderation APIs are platform-wide and cannot safely be isolated by this read-only demo mode. Real Admin analytics may include demo records in aggregate totals.
 
 ---
 

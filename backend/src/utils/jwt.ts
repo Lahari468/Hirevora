@@ -4,6 +4,7 @@ import { env } from "../config/env.js";
 interface TokenPayload {
   sub: string; // user ID
   role: string; // user role
+  demoNamespace?: string;
 }
 
 interface VerifiedToken extends TokenPayload {
@@ -14,10 +15,11 @@ interface VerifiedToken extends TokenPayload {
 /**
  * Generate access token
  */
-export const generateAccessToken = (userId: string, role: string): string => {
+export const generateAccessToken = (userId: string, role: string, demoNamespace?: string): string => {
   const payload: TokenPayload = {
     sub: userId,
     role,
+    ...(demoNamespace ? { demoNamespace } : {}),
   };
 
   const options: SignOptions = {
@@ -31,10 +33,11 @@ export const generateAccessToken = (userId: string, role: string): string => {
 /**
  * Generate refresh token
  */
-export const generateRefreshToken = (userId: string, role: string): string => {
+export const generateRefreshToken = (userId: string, role: string, demoNamespace?: string): string => {
   const payload: TokenPayload = {
     sub: userId,
     role,
+    ...(demoNamespace ? { demoNamespace } : {}),
   };
 
   const options: SignOptions = {

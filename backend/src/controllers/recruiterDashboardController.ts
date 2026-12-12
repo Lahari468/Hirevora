@@ -22,7 +22,8 @@ export const getRecruiterDashboard: AsyncController = async (req, res) => {
   const query = recruiterDashboardQuerySchema.parse(req.query);
   const dashboard = await recruiterDashboardService.getRecruiterDashboard(
     req.user.id,
-    query
+    query,
+    req.user.demoNamespace
   );
 
   ok(res, "Dashboard retrieved", dashboard);
@@ -46,7 +47,8 @@ export const listJobApplications: AsyncController = async (req, res) => {
   const result = await recruiterDashboardService.listJobApplications(
     jobId,
     req.user.id,
-    query
+    query,
+    req.user.demoNamespace
   );
 
   ok(res, "Applications retrieved", result);
@@ -68,7 +70,8 @@ export const listRecruiterApplications: AsyncController = async (req, res) => {
   const query = applicationListQuerySchema.parse(req.query);
   const result = await recruiterDashboardService.listRecruiterApplications(
     req.user.id,
-    query
+    query,
+    req.user.demoNamespace
   );
 
   ok(res, "Applications retrieved", result);

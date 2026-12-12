@@ -94,4 +94,22 @@ describe("GET /api/recruiters/applications — recruiter-wide applications API",
     expect(findManyArg.skip).toBe(5);
     expect(findManyArg.take).toBe(5);
   });
+
+  it("adds a demo namespace filter to recruiter application queries", async () => {
+    mockFn(prisma.application.findMany).mockResolvedValueOnce([]);
+    mockFn(prisma.application.count).mockResolvedValueOnce(0);
+
+    const namespace = "hirevora-public-demo-v1";
+    const token = generateAccessToken(RECRUITER_ID, "RECRUITER", namespace);
+    const res = await request(app)
+      .get("/api/recruiters/applications")
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    const findManyArg = mockFn(prisma.application.findMany).mock.calls[0][0] as {
+      where: { demoNamespace?: string; job: { recruiterId: string; demoNamespace?: string } };
+    };
+    expect(findManyArg.where.demoNamespace).toBe(namespace);
+    expect(findManyArg.where.job).toEqual({ recruiterId: RECRUITER_ID, demoNamespace: namespace });
+  });
 });

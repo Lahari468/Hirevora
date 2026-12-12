@@ -9,6 +9,9 @@ import type { AuthResponse, LoginPayload, RegisterPayload, User } from "../types
 export const authService = {
   login: (payload: LoginPayload) => apiUtils.post<AuthResponse>("/api/auth/login", payload),
 
+  demoLogin: (role: "CANDIDATE" | "RECRUITER") =>
+    apiUtils.post<AuthResponse>("/api/auth/demo-session", { role }),
+
   register: (payload: RegisterPayload) =>
     apiUtils.post<AuthResponse>("/api/auth/register", payload),
 

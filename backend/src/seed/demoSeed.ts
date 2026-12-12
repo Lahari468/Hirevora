@@ -47,7 +47,7 @@ function daysFromNow(days: number): Date {
   return d;
 }
 
-const DEMO_CANDIDATES = [
+export const DEMO_CANDIDATES = [
   {
     name: "Aarav Mehta",
     email: "candidate1@hirevora.demo",
@@ -140,7 +140,7 @@ const DEMO_CANDIDATES = [
   },
 ];
 
-const DEMO_RECRUITERS = [
+export const DEMO_RECRUITERS = [
   {
     name: "Claire Vance",
     email: "recruiter1@hirevora.demo",
@@ -167,7 +167,7 @@ const DEMO_RECRUITERS = [
   },
 ];
 
-const DEMO_COMPANIES = [
+export const DEMO_COMPANIES = [
   {
     name: "Apex Cloud Systems",
     description: "Enterprise cloud observability and distributed developer infrastructure.",
@@ -194,7 +194,7 @@ const DEMO_COMPANIES = [
   },
 ];
 
-const DEMO_JOBS: Array<{
+export const DEMO_JOBS: Array<{
   title: string;
   companyName: string;
   recruiterEmail: string;

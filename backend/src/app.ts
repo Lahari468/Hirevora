@@ -7,6 +7,7 @@ import { CONSTANTS } from "./config/constants.js";
 import { requestLogger } from "./middleware/requestLogger.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { sendError } from "./utils/response.js";
+import { demoReadOnly } from "./middleware/demoReadOnly.js";
 import routes from "./routes/index.js";
 
 /**
@@ -53,6 +54,7 @@ export const createApp = (): express.Application => {
 
   app.use(requestLogger);
 
+  app.use("/api", demoReadOnly);
   app.use("/api", routes);
 
   app.get("/health", (_req: Request, res: Response) => {

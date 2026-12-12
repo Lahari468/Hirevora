@@ -30,6 +30,7 @@ export const authenticate = (
   req.user = {
     id: decoded.sub,
     role: decoded.role,
+    ...(decoded.demoNamespace ? { demoNamespace: decoded.demoNamespace } : {}),
   };
 
   next();

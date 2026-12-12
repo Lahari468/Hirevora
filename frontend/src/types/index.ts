@@ -26,6 +26,7 @@ export interface User {
   email: string;
   role: UserRole;
   isActive: boolean;
+  isDemo?: boolean;
 }
 
 export interface Company {

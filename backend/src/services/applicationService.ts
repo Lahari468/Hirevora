@@ -112,6 +112,7 @@ export const createApplication = async (
   // Get candidate profile
   const candidateProfile = await prisma.candidateProfile.findUnique({
     where: { userId },
+    include: { user: { select: { demoNamespace: true } } },
   });
 
   if (!candidateProfile) {
@@ -125,6 +126,12 @@ export const createApplication = async (
   });
 
   if (!job) {
+    throw new NotFoundError("Job not found");
+  }
+
+  // Public job discovery may include demo listings, but never let real
+  // candidate records become visible to a public demo recruiter.
+  if (job.demoNamespace && candidateProfile.user.demoNamespace !== job.demoNamespace) {
     throw new NotFoundError("Job not found");
   }
 
@@ -368,7 +375,8 @@ export const getCandidateApplication = async (
 export const getJobApplications = async (
   jobId: string,
   recruiterId: string,
-  query: ApplicationListQuery
+  query: ApplicationListQuery,
+  demoNamespace?: string
 ): Promise<{
   items: ApplicationResponse[];
   pagination: {
@@ -389,11 +397,11 @@ export const getJobApplications = async (
     throw new NotFoundError("Job not found");
   }
 
-  if (job.recruiterId !== recruiterId) {
+  if (job.recruiterId !== recruiterId || (demoNamespace && job.demoNamespace !== demoNamespace)) {
     throw new NotFoundError("Job not found");
   }
 
-  const where: Record<string, unknown> = { jobId };
+  const where: Record<string, unknown> = { jobId, ...(demoNamespace ? { demoNamespace } : {}) };
   if (query.status) {
     where.status = query.status;
   }
@@ -443,13 +451,14 @@ export const getJobApplications = async (
  */
 export const getRecruiterApplication = async (
   applicationId: string,
-  recruiterId: string
+  recruiterId: string,
+  demoNamespace?: string
 ): Promise<ApplicationResponse & { candidate: CandidateInfo }> => {
   const application = await prisma.application.findUnique({
-    where: { id: applicationId },
+    where: { id: applicationId, ...(demoNamespace ? { demoNamespace } : {}) },
     include: {
       job: {
-        select: { recruiterId: true },
+        select: { recruiterId: true, demoNamespace: true },
       },
       candidate: {
         include: {
@@ -479,7 +488,7 @@ export const getRecruiterApplication = async (
     throw new NotFoundError("Job not found");
   }
 
-  if (application.job.recruiterId !== recruiterId) {
+  if (application.job.recruiterId !== recruiterId || (demoNamespace && application.job.demoNamespace !== demoNamespace)) {
     throw new NotFoundError("Application not found");
   }
 

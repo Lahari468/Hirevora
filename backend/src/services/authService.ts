@@ -2,6 +2,7 @@ import { UserRole } from "@prisma/client";
 import { prisma } from "../utils/prismaClient.js";
 import { hashPassword, verifyPassword } from "../utils/password.js";
 import { generateAccessToken, generateRefreshToken } from "../utils/jwt.js";
+import { env } from "../config/env.js";
 import {
   AuthenticationError,
   ConflictError,
@@ -25,6 +26,7 @@ interface CandidateAuthResponse {
     email: string;
     role: UserRole;
     isActive: boolean;
+    isDemo: boolean;
   };
   accessToken: string;
   refreshToken: string;
@@ -37,6 +39,7 @@ interface RecruiterAuthResponse {
     email: string;
     role: UserRole;
     isActive: boolean;
+    isDemo: boolean;
   };
   company: {
     id: string;
@@ -99,6 +102,7 @@ export const registerCandidate = async (
       email: result.email,
       role: result.role,
       isActive: result.isActive,
+      isDemo: false,
     },
     accessToken,
     refreshToken,
@@ -182,6 +186,7 @@ export const registerRecruiter = async (
       email: result.user.email,
       role: result.user.role,
       isActive: result.user.isActive,
+      isDemo: false,
     },
     company: {
       id: result.company.id,
@@ -230,8 +235,8 @@ export const login = async (data: LoginData): Promise<CandidateAuthResponse> => 
   });
 
   // Generate tokens
-  const accessToken = generateAccessToken(user.id, user.role);
-  const refreshToken = generateRefreshToken(user.id, user.role);
+  const accessToken = generateAccessToken(user.id, user.role, user.demoNamespace ?? undefined);
+  const refreshToken = generateRefreshToken(user.id, user.role, user.demoNamespace ?? undefined);
 
   return {
     user: {
@@ -240,6 +245,7 @@ export const login = async (data: LoginData): Promise<CandidateAuthResponse> => 
       email: user.email,
       role: user.role,
       isActive: user.isActive,
+      isDemo: Boolean(user.demoNamespace),
     },
     accessToken,
     refreshToken,
@@ -266,7 +272,7 @@ export const refreshAccessToken = async (
   }
 
   // Generate new access token
-  const accessToken = generateAccessToken(user.id, user.role);
+  const accessToken = generateAccessToken(user.id, user.role, user.demoNamespace ?? undefined);
 
   return { accessToken };
 };
@@ -289,5 +295,33 @@ export const getCurrentUser = async (userId: string) => {
     email: user.email,
     role: user.role,
     isActive: user.isActive,
+    isDemo: Boolean(user.demoNamespace),
+  };
+};
+
+export const createDemoSession = async (role: "CANDIDATE" | "RECRUITER") => {
+  const namespace = env.DEMO_DATA_NAMESPACE;
+  if (!env.ENABLE_PUBLIC_DEMO_ACCESS || !namespace) {
+    throw new NotFoundError("Demo access is not available");
+  }
+  const tag = namespace.slice("hirevora-public-demo-".length);
+  const email = role === "CANDIDATE"
+    ? `demo-candidate-1+${tag}@hirevora.demo`
+    : `demo-recruiter-1+${tag}@hirevora.demo`;
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user || user.role !== role || user.demoNamespace !== namespace || !user.isActive) {
+    throw new NotFoundError("Demo account is not available");
+  }
+  return {
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      isActive: user.isActive,
+      isDemo: true,
+    },
+    accessToken: generateAccessToken(user.id, user.role, namespace),
+    refreshToken: generateRefreshToken(user.id, user.role, namespace),
   };
 };

@@ -11,6 +11,8 @@ import { ROLE_HOME_PATH } from "../../navigation/navConfig.js";
 import type { ApiResponse } from "../../types/index.js";
 import { HirevoraLogo } from "../../components/brand/HireVoraLogo.js";
 
+const DEMO_ACCESS_ENABLED = import.meta.env.VITE_ENABLE_DEMO_ACCESS === "true";
+
 const loginSchema = z.object({
   email: z.string().email("Enter a valid email address"),
   password: z.string().min(1, "Password is required"),
@@ -24,11 +26,12 @@ function isApiResponse(value: unknown): value is ApiResponse {
 }
 
 export function Login(): JSX.Element {
-  const { login } = useAuth();
+  const { login, demoLogin } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [demoLoading, setDemoLoading] = useState<"CANDIDATE" | "RECRUITER" | null>(null);
 
   const {
     register,
@@ -47,6 +50,19 @@ export function Login(): JSX.Element {
       navigate(from ?? ROLE_HOME_PATH[user.role], { replace: true });
     } catch (err) {
       setServerError(isApiResponse(err) ? err.message : "Unable to sign in. Please try again.");
+    }
+  };
+
+  const onDemoLogin = async (role: "CANDIDATE" | "RECRUITER"): Promise<void> => {
+    setServerError(null);
+    setDemoLoading(role);
+    try {
+      const user = await demoLogin(role);
+      navigate(ROLE_HOME_PATH[user.role], { replace: true });
+    } catch (err) {
+      setServerError(isApiResponse(err) ? err.message : "Demo access is not available right now.");
+    } finally {
+      setDemoLoading(null);
     }
   };
 
@@ -110,6 +126,34 @@ export function Login(): JSX.Element {
               Sign in
             </Button>
           </form>
+          {DEMO_ACCESS_ENABLED && (
+            <div className="mt-5 border-t border-surface-border pt-4">
+              <p className="text-center text-sm font-semibold text-navy-800">Explore the demo</p>
+              <p className="mt-1 text-center text-xs text-navy-500">
+                Demo sessions use fictional records and are read-only.
+              </p>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  isLoading={demoLoading === "CANDIDATE"}
+                  disabled={Boolean(demoLoading)}
+                  onClick={() => void onDemoLogin("CANDIDATE")}
+                >
+                  Candidate demo
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  isLoading={demoLoading === "RECRUITER"}
+                  disabled={Boolean(demoLoading)}
+                  onClick={() => void onDemoLogin("RECRUITER")}
+                >
+                  Recruiter demo
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
 
         <p className="mt-6 text-center text-sm text-navy-500">

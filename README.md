@@ -115,6 +115,10 @@ npm run prisma:seed
 ```
 The seed creates reserved `@hirevora.demo` users and fictional hiring data with a password you provide locally. Keep `ENABLE_DEMO_SEED=false` and `ENABLE_DEMO_ADMIN=false` in production; the seed refuses to run when `NODE_ENV=production`. Never publish the demo password or seed it into a live database unless you have explicitly reviewed and configured a safe, isolated demo environment.
 
+### Optional Production Demo Access
+
+Production demo records use a separate guarded command. It is never run during build or server startup, and public demo access is disabled by default. Before using it, review [the production demo procedure](./DEPLOYMENT.md#optional-production-demo-data) and take a verified database backup. This creates fictional Candidate and Recruiter sessions only; an Admin demo is not provided because Admin APIs are platform-wide. Demo sessions are labeled and enforced as read-only. The live UI entry point stays hidden until `VITE_ENABLE_DEMO_ACCESS=true` is set for a frontend build and the backend demo access flag is enabled.
+
 ---
 
 ## Testing & Quality Checks

@@ -66,6 +66,8 @@ export const envSchema = z
     AI_EMBEDDING_PROVIDER: z.enum(["none", "openai", "gemini"]).optional(),
     AI_EMBEDDING_MODEL: z.string().optional(),
     AI_EMBEDDING_DIMENSIONS: z.coerce.number().int().min(64).max(3072).default(768),
+    ENABLE_PUBLIC_DEMO_ACCESS: optionalBooleanFromEnv.default(false),
+    DEMO_DATA_NAMESPACE: z.string().regex(/^hirevora-public-demo-[a-z0-9-]{1,32}$/).optional(),
   })
   .superRefine((data, ctx) => {
     const effectiveSameSite = data.COOKIE_SAME_SITE ?? "strict";
@@ -163,6 +165,14 @@ export const envSchema = z
             "AI_API_KEY is required in production when AI_PROVIDER or AI_EMBEDDING_PROVIDER is enabled",
         });
       }
+    }
+
+    if (data.ENABLE_PUBLIC_DEMO_ACCESS && !data.DEMO_DATA_NAMESPACE) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["DEMO_DATA_NAMESPACE"],
+        message: "DEMO_DATA_NAMESPACE is required when public demo access is enabled",
+      });
     }
   });
 

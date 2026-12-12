@@ -44,7 +44,8 @@ interface DashboardStats {
  */
 export const getRecruiterDashboard = async (
   userId: string,
-  query: RecruiterDashboardQuery
+  query: RecruiterDashboardQuery,
+  demoNamespace?: string
 ): Promise<DashboardStats> => {
   const recruiterProfile = await prisma.recruiterProfile.findUnique({
     where: { userId },
@@ -55,9 +56,9 @@ export const getRecruiterDashboard = async (
   }
 
   const [jobStats, appStats, recentApps] = await Promise.all([
-    getJobStats(userId),
-    getApplicationStats(userId),
-    getRecentApplications(userId, query.recentLimit),
+    getJobStats(userId, demoNamespace),
+    getApplicationStats(userId, demoNamespace),
+    getRecentApplications(userId, query.recentLimit, demoNamespace),
   ]);
 
   return {
@@ -70,19 +71,20 @@ export const getRecruiterDashboard = async (
 /**
  * Get recruiter's job statistics
  */
-async function getJobStats(userId: string): Promise<JobStats> {
+async function getJobStats(userId: string, demoNamespace?: string): Promise<JobStats> {
+  const scope = demoNamespace ? { demoNamespace } : {};
   const [total, draft, open, closed] = await Promise.all([
     prisma.job.count({
-      where: { recruiterId: userId },
+      where: { recruiterId: userId, ...scope },
     }),
     prisma.job.count({
-      where: { recruiterId: userId, status: "DRAFT" },
+      where: { recruiterId: userId, status: "DRAFT", ...scope },
     }),
     prisma.job.count({
-      where: { recruiterId: userId, status: "OPEN" },
+      where: { recruiterId: userId, status: "OPEN", ...scope },
     }),
     prisma.job.count({
-      where: { recruiterId: userId, status: "CLOSED" },
+      where: { recruiterId: userId, status: "CLOSED", ...scope },
     }),
   ]);
 
@@ -92,13 +94,16 @@ async function getJobStats(userId: string): Promise<JobStats> {
 /**
  * Get recruiter's application statistics
  */
-async function getApplicationStats(userId: string): Promise<ApplicationStats> {
+async function getApplicationStats(userId: string, demoNamespace?: string): Promise<ApplicationStats> {
+  const scope = demoNamespace ? { demoNamespace } : {};
   const [total, statusGroups] = await Promise.all([
     prisma.application.count({
       where: {
         job: {
           recruiterId: userId,
+          ...(demoNamespace ? { demoNamespace } : {}),
         },
+        ...scope,
       },
     }),
     prisma.application.groupBy({
@@ -106,7 +111,9 @@ async function getApplicationStats(userId: string): Promise<ApplicationStats> {
       where: {
         job: {
           recruiterId: userId,
+          ...(demoNamespace ? { demoNamespace } : {}),
         },
+        ...scope,
       },
       _count: true,
     }),
@@ -134,13 +141,16 @@ async function getApplicationStats(userId: string): Promise<ApplicationStats> {
  */
 async function getRecentApplications(
   userId: string,
-  limit: number
+  limit: number,
+  demoNamespace?: string
 ): Promise<RecentApplication[]> {
   const applications = await prisma.application.findMany({
     where: {
       job: {
         recruiterId: userId,
+        ...(demoNamespace ? { demoNamespace } : {}),
       },
+      ...(demoNamespace ? { demoNamespace } : {}),
     },
     select: {
       id: true,
@@ -194,7 +204,8 @@ async function getRecentApplications(
 export const listJobApplications = async (
   jobId: string,
   userId: string,
-  query: ApplicationListQuery
+  query: ApplicationListQuery,
+  demoNamespace?: string
 ): Promise<{
   items: Array<{
     id: string;
@@ -217,20 +228,20 @@ export const listJobApplications = async (
   // Verify job belongs to recruiter
   const job = await prisma.job.findUnique({
     where: { id: jobId },
-    select: { recruiterId: true },
+    select: { recruiterId: true, demoNamespace: true },
   });
 
   if (!job) {
     throw new NotFoundError("Job not found");
   }
 
-  if (job.recruiterId !== userId) {
+  if (job.recruiterId !== userId || (demoNamespace && job.demoNamespace !== demoNamespace)) {
     throw new NotFoundError("Job not found");
   }
 
   const skip = (query.page - 1) * query.limit;
 
-  const where: Record<string, unknown> = { jobId };
+  const where: Record<string, unknown> = { jobId, ...(demoNamespace ? { demoNamespace } : {}) };
 
   if (query.status) {
     where.status = query.status;
@@ -315,7 +326,8 @@ export const listJobApplications = async (
  */
 export const listRecruiterApplications = async (
   userId: string,
-  query: ApplicationListQuery
+  query: ApplicationListQuery,
+  demoNamespace?: string
 ): Promise<{
   items: Array<{
     id: string;
@@ -347,7 +359,9 @@ export const listRecruiterApplications = async (
   const where: Record<string, unknown> = {
     job: {
       recruiterId: userId,
+      ...(demoNamespace ? { demoNamespace } : {}),
     },
+    ...(demoNamespace ? { demoNamespace } : {}),
   };
 
   if (query.status) {

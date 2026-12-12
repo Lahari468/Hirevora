@@ -79,7 +79,7 @@ export const getJobApplications: AsyncController = async (req, res) => {
 
   const { jobId } = req.params;
   const query = applicationListQuerySchema.parse(req.query);
-  const result = await applicationService.getJobApplications(jobId, req.user.id, query);
+  const result = await applicationService.getJobApplications(jobId, req.user.id, query, req.user.demoNamespace);
 
   ok(res, "Applications retrieved", result);
 };
@@ -98,7 +98,7 @@ export const getRecruiterApplication: AsyncController = async (req, res) => {
   }
 
   const { id } = req.params;
-  const application = await applicationService.getRecruiterApplication(id, req.user.id);
+  const application = await applicationService.getRecruiterApplication(id, req.user.id, req.user.demoNamespace);
 
   ok(res, "Application retrieved", application);
 };

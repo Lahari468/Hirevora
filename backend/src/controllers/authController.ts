@@ -69,6 +69,21 @@ export const login: AsyncController = async (req, res) => {
   });
 };
 
+/** POST /api/auth/demo-session — role-limited, read-only public demo access. */
+export const demoSession: AsyncController = async (req, res) => {
+  const role = req.body?.role;
+  if (role !== "CANDIDATE" && role !== "RECRUITER") {
+    res.status(400).json({ success: false, message: "Choose a Candidate or Recruiter demo." });
+    return;
+  }
+  const result = await authService.createDemoSession(role);
+  res.cookie(REFRESH_TOKEN_COOKIE_NAME, result.refreshToken, COOKIE_OPTIONS);
+  ok(res, "Read-only demo session started", {
+    user: result.user,
+    accessToken: result.accessToken,
+  });
+};
+
 /**
  * POST /api/auth/refresh
  * Refresh the access token using refresh token from cookie
