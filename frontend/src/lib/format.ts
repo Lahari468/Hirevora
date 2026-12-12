@@ -1,6 +1,5 @@
 import type { EmploymentType } from "../types/index.js";
-
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+import { API_BASE_URL } from "../config/apiConfig.js";
 
 /**
  * Resolves a relative URL against the backend's origin (e.g. a company
@@ -11,7 +10,7 @@ const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
  */
 export function resolveFileUrl(fileUrl: string): string {
   if (/^https?:\/\//.test(fileUrl)) return fileUrl;
-  return `${API_URL}${fileUrl}`;
+  return `${API_BASE_URL}${fileUrl}`;
 }
 
 const EMPLOYMENT_TYPE_LABELS: Record<EmploymentType, string> = {

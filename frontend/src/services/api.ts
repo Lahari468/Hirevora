@@ -1,13 +1,9 @@
 import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from "axios";
 import { ApiResponse } from "../types/index.js";
-
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
-const API_TIMEOUT = import.meta.env.VITE_API_TIMEOUT 
-  ? parseInt(import.meta.env.VITE_API_TIMEOUT, 10)
-  : 30000;
+import { API_BASE_URL, API_TIMEOUT } from "../config/apiConfig.js";
 
 export const apiClient: AxiosInstance = axios.create({
-  baseURL: API_URL,
+  baseURL: API_BASE_URL,
   timeout: API_TIMEOUT,
   headers: {
     "Content-Type": "application/json",
@@ -49,9 +45,10 @@ async function refreshAccessToken(): Promise<string> {
   if (!refreshPromise) {
     refreshPromise = axios
       .post<ApiResponse<{ accessToken: string }>>(
-        `${API_URL}/api/auth/refresh`,
+        "/api/auth/refresh",
         undefined,
         {
+          baseURL: API_BASE_URL,
           withCredentials: true,
           timeout: API_TIMEOUT,
           headers: { "Content-Type": "application/json" },

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import axios, { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from "axios";
 import { apiClient, apiUtils } from "./api.js";
+import { API_BASE_URL } from "../config/apiConfig.js";
 
 function makeAxiosError(status: number, config: InternalAxiosRequestConfig, message = "Unauthorized") {
   return new AxiosError(
@@ -60,9 +61,9 @@ describe("apiClient — automatic 401 access token refresh", () => {
     expect(callCount).toBe(2);
     expect(refreshSpy).toHaveBeenCalledOnce();
     expect(refreshSpy).toHaveBeenCalledWith(
-      expect.stringContaining("/api/auth/refresh"),
+      "/api/auth/refresh",
       undefined,
-      expect.objectContaining({ withCredentials: true })
+      expect.objectContaining({ baseURL: API_BASE_URL, withCredentials: true })
     );
     expect(localStorage.getItem("accessToken")).toBe("fresh-token");
   });
@@ -153,5 +154,21 @@ describe("apiClient — automatic 401 access token refresh", () => {
     ).rejects.toMatchObject({ success: false, message: "Invalid email or password" });
 
     expect(refreshSpy).not.toHaveBeenCalled();
+  });
+
+  it("uses the configured API base URL for regular API requests", async () => {
+    const adapter: AxiosAdapter = async (config) => {
+      expect(config.baseURL).toBe(API_BASE_URL);
+      return {
+        status: 200,
+        statusText: "OK",
+        headers: {},
+        config,
+        data: { success: true, message: "OK", data: null },
+      };
+    };
+    apiClient.defaults.adapter = adapter;
+
+    await apiUtils.get("/api/auth/me");
   });
 });
