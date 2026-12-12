@@ -43,7 +43,9 @@ function createInMemoryPrismaMock() {
       delete: vi.fn(),
     },
     company: {
-      findFirst: vi.fn(async ({ where }: { where: { name: string } }) => companies.find((c) => c.name === where.name) ?? null),
+      findFirst: vi.fn(async ({ where }: { where: { name: string; website?: string } }) =>
+        companies.find((c) => c.name === where.name && c.website === where.website) ?? null
+      ),
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
         const row = { id: nextId(), ...data };
         companies.push(row);
@@ -85,8 +87,8 @@ function createInMemoryPrismaMock() {
       }),
     },
     job: {
-      findFirst: vi.fn(async ({ where }: { where: { title: string; companyId: string } }) =>
-        jobs.find((j) => j.title === where.title && j.companyId === where.companyId) ?? null
+      findFirst: vi.fn(async ({ where }: { where: { title: string; companyId: string; recruiterId: string } }) =>
+        jobs.find((j) => j.title === where.title && j.companyId === where.companyId && j.recruiterId === where.recruiterId) ?? null
       ),
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
         const row = { id: nextId(), ...data };
@@ -238,6 +240,18 @@ describe("demoSeed", () => {
       passwordHash: "existing-hash",
       isActive: true,
     });
+    store.companies.push({
+      id: "real-company-1",
+      name: "Apex Cloud Systems",
+      website: "https://apexcloud.example",
+    });
+    store.jobs.push({
+      id: "real-job-1",
+      title: "Senior Full Stack Engineer",
+      companyId: "real-company-1",
+      recruiterId: "real-recruiter-1",
+      status: "OPEN",
+    });
 
     const first = await runDemoSeed(prisma, {
       nodeEnv: "development",
@@ -261,6 +275,13 @@ describe("demoSeed", () => {
     expect(mock.user.update).not.toHaveBeenCalled();
     expect(mock.user.delete).not.toHaveBeenCalled();
     expect(store.users.find((u) => u.email === "real@example.com")?.passwordHash).toBe("existing-hash");
+    expect(store.companies.find((c) => c.id === "real-company-1")?.website).toBe(
+      "https://apexcloud.example"
+    );
+    expect(store.jobs.find((j) => j.id === "real-job-1")?.recruiterId).toBe(
+      "real-recruiter-1"
+    );
+    expect(store.applications.some((app) => app.jobId === "real-job-1")).toBe(false);
 
     // Password is bcrypt hashed, never plaintext
     const demoCand = store.users.find((u) => u.email === "candidate1@hirevora.demo");

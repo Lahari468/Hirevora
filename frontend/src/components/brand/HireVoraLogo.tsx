@@ -1,26 +1,14 @@
 import { cn } from "../../lib/cn.js";
 
 export interface HirevoraLogoProps {
-  /** "full" = mark + wordmark, "mark" = icon only, "compact" = smaller icon for tight spaces (mobile topbar). */
   variant?: "full" | "mark" | "compact";
-  /** "color" for light backgrounds (navy + accent), "reversed" for dark surfaces (white + accent), "mono" for a single flat color (e.g. printed materials). */
   tone?: "color" | "reversed" | "mono";
   className?: string;
 }
-
-/**
- * Hirevora mark (v3): two solid rounded panels — one representing the
- * candidate, one the recruiter — offset so they overlap, with the overlap
- * itself picked out in the accent color as the "match" between them. No
- * letterform, no chain/handshake/spark/people pictogram: just two flat
- * shapes and where they meet, which is what keeps the mark legible at
- * favicon size and lets it degrade to two plain overlapping panels in
- * monochrome with no loss of meaning.
- */
 function Mark({ size, tone }: { size: number; tone: "color" | "reversed" | "mono" }): JSX.Element {
-  const panelColor = tone === "reversed" ? "#ffffff" : "#111729"; // white on dark / navy-900 on light
-  const overlapColor = tone === "mono" ? panelColor : "#4f46e5"; // accent-600, or same as panels in mono mode
-  const panelOpacity = tone === "mono" ? 0.85 : 1;
+  const white = tone === "mono" ? "#F7F4EC" : "#FFFFFF";
+  const teal = tone === "mono" ? white : "#55B7AF";
+  const gold = tone === "mono" ? white : "#D6A85F";
 
   return (
     <svg
@@ -32,12 +20,22 @@ function Mark({ size, tone }: { size: number; tone: "color" | "reversed" | "mono
       role="img"
       aria-label="Hirevora"
     >
-      {/* Panel A — candidate */}
-      <rect x="5" y="5" width="20" height="20" rx="5" fill={panelColor} opacity={panelOpacity} />
-      {/* Panel B — recruiter */}
-      <rect x="15" y="15" width="20" height="20" rx="5" fill={panelColor} opacity={panelOpacity} />
-      {/* The match: where the two overlap */}
-      <rect x="16.5" y="16.5" width="7" height="7" rx="1.75" fill={overlapColor} />
+      <rect width="40" height="40" rx="10" fill="#243B53" />
+      <path
+        d="M9 29V11L20 22"
+        stroke={white}
+        strokeWidth="4.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M20 22L31 11V29"
+        stroke={teal}
+        strokeWidth="4.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="31.5" cy="7.5" r="2.5" fill={gold} />
     </svg>
   );
 }
@@ -59,9 +57,11 @@ export function HirevoraLogo({
   }
 
   return (
-    <span className={cn("inline-flex items-center gap-2", className)}>
+    <span className={cn("inline-flex items-center gap-2.5", className)}>
       <Mark size={size} tone={tone} />
-      <span className={cn("text-base font-semibold tracking-tight", textColor)}>Hirevora</span>
+      <span className={cn("font-display text-lg font-bold tracking-tight", textColor)}>
+        Hirevora
+      </span>
     </span>
   );
 }

@@ -2,6 +2,15 @@
 
 **Hirevora** is a full-stack Recruitment & Applicant Tracking System (ATS) built with React, TypeScript, Node.js, Express, PostgreSQL (`pgvector`), and Prisma, featuring AI-powered resume parsing, hybrid semantic + skill job matching, and a grounded RAG recruitment assistant.
 
+Hirevora brings candidates, recruiters, and platform administrators into one workspace for managing the hiring journey, from job discovery and applications to interviews, offers, and recruitment analytics.
+
+### Live deployment
+
+- **Frontend:** [hirevora.pages.dev](https://hirevora.pages.dev)
+- **Backend API:** [hirevora.onrender.com](https://hirevora.onrender.com)
+
+This repository contains a deployed project. The live environment may not have demo records or demo accounts enabled. Use demo data and accounts only in environments where they have been explicitly configured; do not assume public demo credentials exist.
+
 
 ## Key Capabilities
 
@@ -72,7 +81,7 @@ Hirevora/
 ## Local Development Setup
 
 ### Prerequisites
-- Node.js 20+
+- Node.js 22 (see `backend/package.json`)
 - PostgreSQL 15+ with `pgvector` installed
 
 ### 1. Backend
@@ -80,7 +89,8 @@ Hirevora/
 cd backend
 npm install
 cp .env.example .env
-# Configure DATABASE_URL, JWT_SECRET, JWT_REFRESH_SECRET (32+ chars), and optional AI_API_KEY
+# Configure values from .env.example: DATABASE_URL, JWT_SECRET,
+# JWT_REFRESH_SECRET (both 32+ chars), storage, and optional AI settings.
 npx prisma generate
 npx prisma migrate dev
 npm run dev
@@ -99,9 +109,11 @@ Frontend runs at `http://localhost:5173`.
 The demo seed is **non-destructive**, **idempotent**, and **disabled by default**:
 ```bash
 cd backend
-ENABLE_DEMO_SEED=true ENABLE_DEMO_ADMIN=true DEMO_SEED_PASSWORD="YourLocalDemoPassword123!" npm run prisma:seed
+# In the ignored backend/.env, set ENABLE_DEMO_SEED=true and choose a
+# local-only DEMO_SEED_PASSWORD. Leave ENABLE_DEMO_ADMIN=false unless needed.
+npm run prisma:seed
 ```
-Demo accounts created use `@hirevora.demo` emails (`candidate1@hirevora.demo`, `recruiter1@hirevora.demo`, and optionally `admin@hirevora.demo`).
+The seed creates reserved `@hirevora.demo` users and fictional hiring data with a password you provide locally. Keep `ENABLE_DEMO_SEED=false` and `ENABLE_DEMO_ADMIN=false` in production; the seed refuses to run when `NODE_ENV=production`. Never publish the demo password or seed it into a live database unless you have explicitly reviewed and configured a safe, isolated demo environment.
 
 ---
 
@@ -127,4 +139,4 @@ npm test
 
 ## Deployment
 
-See [DEPLOYMENT.md](./DEPLOYMENT.md) for production environment variables, S3/R2 private storage configuration, CORS & `SameSite` cookie settings, and Prisma migration commands.
+See [backend/.env.example](./backend/.env.example) for backend configuration references, [DEPLOYMENT.md](./DEPLOYMENT.md) for production environment variables, S3/R2 private storage configuration, CORS & `SameSite` cookie settings, and Prisma migration commands, and [backend/TESTING.md](./backend/TESTING.md) for database integration-test setup.

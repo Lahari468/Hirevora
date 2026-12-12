@@ -486,7 +486,11 @@ export async function runDemoSeed(
   // 2. Demo Companies
   const companyMap = new Map<string, string>();
   for (const c of DEMO_COMPANIES) {
-    const existing = await prisma.company.findFirst({ where: { name: c.name } });
+    // Match the reserved demo website as well as the display name so a real
+    // company with the same name is never adopted by the demo seed.
+    const existing = await prisma.company.findFirst({
+      where: { name: c.name, website: c.website },
+    });
     if (existing) {
       companyMap.set(c.name, existing.id);
     } else {
@@ -615,7 +619,9 @@ export async function runDemoSeed(
     if (!companyId || !recruiterId) continue;
 
     const existingJob = await prisma.job.findFirst({
-      where: { title: j.title, companyId },
+      // Reuse only demo-owned jobs. A real recruiter may have independently
+      // posted the same title for the same company.
+      where: { title: j.title, companyId, recruiterId },
     });
 
     if (existingJob) {
