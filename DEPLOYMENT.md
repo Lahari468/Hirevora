@@ -1,142 +1,135 @@
 # Hirevora — Production Deployment Guide
 
-This guide documents the production build, environment configuration, database migration, private storage, and security hardening requirements for deploying Hirevora.
+This guide documents the selected production deployment architecture for Hirevora:
+
+- **Frontend**: Cloudflare Pages (`frontend/`)
+- **Backend**: Render Web Service (`backend/`)
+- **Database**: Neon Managed PostgreSQL with `pgvector`
+- **Private Resume Storage**: Cloudflare R2 (S3-compatible private bucket)
 
 ---
 
-## 1. Prerequisites
+## 1. Cloudflare Pages (Frontend)
 
-- **Node.js**: 20+
-- **PostgreSQL**: 15+ with the `pgvector` extension enabled (`CREATE EXTENSION IF NOT EXISTS vector;`)
-- **Object Storage**: Private S3-compatible bucket (AWS S3 or Cloudflare R2) — local disk storage is rejected when `NODE_ENV=production`
-- **AI Provider**: Google Gemini API key (if AI resume parsing, embeddings, or RAG assistant features are enabled)
+### Build Settings
+- **Repository**: `https://github.com/Lahari468/Hirevora`
+- **Production branch**: `main`
+- **Root directory**: `frontend`
+- **Build command**: `npm ci && npm run build`
+- **Build output directory**: `dist` (resolves to `frontend/dist`)
+- **SPA Routing**: [frontend/public/_redirects](./frontend/public/_redirects) (`/* /index.html 200`) is automatically copied into `frontend/dist/_redirects` so direct navigation to nested routes (e.g. `/candidate/jobs`, `/recruiter/assistant`) resolves cleanly.
 
----
-
-## 2. Environment Variables
-
-### Backend (`backend/.env`)
-
-| Variable | Required in Production | Description |
+### Frontend Environment Variables
+| Variable | Requirement | Example / Notes |
 | --- | --- | --- |
-| `NODE_ENV` | Yes (`production`) | Enables strict production validation and secure cookie defaults |
-| `PORT` | Yes (default `5000`) | HTTP listen port |
-| `FRONTEND_URL` | Yes | Primary frontend HTTPS origin (e.g. `https://app.example.com`) |
-| `CORS_ORIGINS` | Optional | Comma-separated additional explicit `https://` origins (wildcards disallowed) |
-| `DATABASE_URL` | Yes | PostgreSQL connection string (`postgresql://...`) |
-| `JWT_SECRET` | Yes | Random secret >= 32 characters (placeholders rejected) |
-| `JWT_REFRESH_SECRET` | Yes | Random secret >= 32 characters (placeholders rejected) |
-| `JWT_ACCESS_EXPIRES_IN` | Recommended (`15m`) | Access token TTL |
-| `JWT_REFRESH_EXPIRES_IN` | Recommended (`7d`) | Refresh token TTL |
-| `COOKIE_SAME_SITE` | Recommended | `strict`, `lax`, or `none` (`none` for separate frontend/backend origins over HTTPS) |
-| `COOKIE_SECURE` | Yes (`true`) | Must be `true` when `COOKIE_SAME_SITE=none` |
-| `STORAGE_PROVIDER` | Yes (`s3`) | `local` is blocked in production |
-| `S3_BUCKET` | Yes | Private bucket name |
-| `S3_REGION` | Yes | `auto` for Cloudflare R2, or AWS region (e.g. `us-east-1`) |
-| `S3_ENDPOINT` | R2 / Custom S3 | S3-compatible endpoint URL (e.g. `https://<account>.r2.cloudflarestorage.com`) |
-| `S3_ACCESS_KEY_ID` | Yes | Private bucket access key ID |
-| `S3_SECRET_ACCESS_KEY` | Yes | Private bucket secret key |
-| `S3_FORCE_PATH_STYLE` | Optional (`false`) | Set `true` if required by custom S3-compatible provider |
-| `AI_PROVIDER` | Optional (`gemini`) | `none`, `gemini`, or `openai` |
-| `AI_API_KEY` | When AI enabled | Backend-only API key (never exposed to frontend) |
-| `AI_MODEL` | When AI enabled | e.g. `gemini-3.5-flash-lite` |
-| `AI_TIMEOUT_MS` | Optional (`20000`) | Request timeout in milliseconds (1000–60000) |
-| `AI_EMBEDDING_PROVIDER` | Optional (`gemini`) | `none`, `gemini`, or `openai` |
-| `AI_EMBEDDING_MODEL` | Optional | `gemini-embedding-001` |
-| `AI_EMBEDDING_DIMENSIONS` | Optional (`768`) | Must match pgvector column dimensions (`768`) |
-| `ENABLE_DEMO_SEED` | **No (`false`)** | Must remain `false` in production |
-| `ENABLE_DEMO_ADMIN` | **No (`false`)** | Must remain `false` in production |
+| `VITE_API_URL` | **Required** | Render backend URL (e.g. `https://hirevora-api.onrender.com`) |
+| `VITE_API_TIMEOUT` | Optional | `30000` (default 30s) |
 
-### Frontend (`frontend/.env`)
-
-| Variable | Required | Description |
-| --- | --- | --- |
-| `VITE_API_URL` | Yes | Backend API base URL (e.g. `https://api.example.com`) |
-| `VITE_API_TIMEOUT` | Optional | Axios timeout in milliseconds (default `30000`) |
+> Never place backend secrets (`JWT_SECRET`, `AI_API_KEY`, `S3_SECRET_ACCESS_KEY`, `DATABASE_URL`) in `VITE_*` variables.
 
 ---
 
-## 3. Build and Start Commands
+## 2. Neon (PostgreSQL + `pgvector`)
 
-### Backend
+### Setup & Connection URLs
+1. Create a Neon project and database (PostgreSQL 15/16+).
+2. Confirm `pgvector` is available (the Prisma migration `20261209102000_add_pgvector_embeddings_and_job_skill_required` executes `CREATE EXTENSION IF NOT EXISTS vector;`).
+3. **Pooled vs. Direct Connection String**:
+   - Neon provides a **pooled** connection string (`-pooler` in hostname) and a **direct** connection string (without `-pooler`).
+   - Prisma migrations (`npx prisma migrate deploy`) use PostgreSQL advisory locks, which require a **direct** (non-pooled) connection string.
+   - **Recommended on a single Render instance**: Either set `DATABASE_URL` to the Neon direct connection string (with `?sslmode=require`), or use the pooled URL for `DATABASE_URL` at runtime and supply the direct connection string when running `npx prisma migrate deploy`.
+
+### Migration Command
+Never run `prisma migrate dev` or `prisma db push` against staging/production. Run:
 ```bash
 cd backend
-npm ci
-npx prisma generate
-npm run build
-npm start
+npx prisma migrate deploy
 ```
-
-### Frontend
-```bash
-cd frontend
-npm ci
-npm run build
-# Serve frontend/dist as static assets with SPA fallback to index.html
-```
+This applies all 7 migrations in `backend/prisma/migrations/`, including `pgvector`, `CandidateEmbedding`, `JobEmbedding`, and `RagDocumentChunk` (768-dimensional `vector(768)` columns and HNSW cosine indexes).
 
 ---
 
-## 4. Database & Migration Procedure
+## 3. Cloudflare R2 (Private Resume Storage)
 
-1. Ensure the target PostgreSQL instance has `pgvector` available (`CREATE EXTENSION IF NOT EXISTS vector;`).
-2. Run Prisma migrations in production (never use `prisma migrate dev` or `prisma db push` in production):
-   ```bash
-   cd backend
-   npx prisma migrate deploy
-   ```
-3. Verify `CandidateEmbedding`, `JobEmbedding`, and `RagDocumentChunk` tables and their 768-dimensional `vector(768)` HNSW indexes are present.
-4. After deployment, an `ADMIN` user can index allowlisted platform documentation via `POST /api/assistant/docs/reindex`.
+1. Create a **private** R2 bucket (e.g. `hirevora-resumes-prod`) with public access disabled and no `r2.dev` public subdomain enabled.
+2. Create an R2 API Token with **Object Read & Write** permissions scoped strictly to that bucket.
+3. Resumes are stored under `resumes/<resumeId>.pdf` and streamed only via authenticated backend endpoints (`/api/candidates/me/resumes/:id/file` and `/api/recruiters/resumes/:id/file`).
 
----
-
-## 5. Private Storage Setup (S3 / Cloudflare R2)
-
-- Create a **private** bucket (block all public access; do not attach public bucket policies).
-- Resumes are stored under `resumes/<resumeId>.pdf` and streamed strictly through authenticated endpoints:
-  - `GET /api/candidates/me/resumes/:id/file`
-  - `GET /api/recruiters/resumes/:id/file`
-- Never enable public `/uploads` static serving.
+### R2 Environment Variables
+| Variable | Requirement | Value / Format |
+| --- | --- | --- |
+| `STORAGE_PROVIDER` | **Required** | `s3` (`local` is rejected in `NODE_ENV=production`) |
+| `S3_BUCKET` | **Required** | Your private R2 bucket name |
+| `S3_REGION` | **Required for R2** | `auto` |
+| `S3_ENDPOINT` | **Required for R2** | `https://<CLOUDFLARE_ACCOUNT_ID>.r2.cloudflarestorage.com` |
+| `S3_ACCESS_KEY_ID` | **Required** | R2 API token Access Key ID |
+| `S3_SECRET_ACCESS_KEY` | **Required** | R2 API token Secret Access Key |
+| `S3_FORCE_PATH_STYLE` | Optional | `false` (default) |
 
 ---
 
-## 6. CORS & Refresh-Token Cookie Configuration
+## 4. Render (Backend Web Service)
 
-- Hirevora uses an `HttpOnly` `refreshToken` cookie with `withCredentials: true`.
-- **Same-origin / reverse-proxy setup**: Set `COOKIE_SAME_SITE=lax` (or `strict`) and `COOKIE_SECURE=true`.
-- **Cross-origin setup** (e.g. `https://app.example.com` -> `https://api.example.com`):
-  - Set `FRONTEND_URL=https://app.example.com` (and any additional explicit origins in `CORS_ORIGINS`).
-  - Set `COOKIE_SAME_SITE=none` and `COOKIE_SECURE=true`.
-  - Wildcard (`*`) origins are rejected when credentials are enabled.
-- `POST /api/auth/logout` clears the cookie using matching `httpOnly`, `secure`, `sameSite`, and `path` attributes.
+### Service Settings
+- **Root directory**: `backend`
+- **Runtime**: Node (20+)
+- **Build command**: `npm ci && npm run build` *(runs `prisma generate && tsc -p tsconfig.build.json`)*
+- **Pre-deploy command** *(if using Render paid plan pre-deploy hook)*: `npx prisma migrate deploy`
+- **Start command**: `npm start` *(runs `node dist/server.js` and binds to Render's injected `PORT`)*
+- **Health check path**: `/api/health` *(returns `200`; skipped by API rate limiter. `GET /health` also returns `200 { "status": "ok" }`)*
+
+### Backend Environment Variables
+
+#### Core & Security
+| Variable | Requirement | Notes |
+| --- | --- | --- |
+| `NODE_ENV` | **Required** | `production` |
+| `PORT` | Injected by Render | Automatically provided by Render (`env.PORT` default `5000` locally) |
+| `DATABASE_URL` | **Required** | Neon PostgreSQL connection string (`?sslmode=require`) |
+| `JWT_SECRET` | **Required** | Random string >= 32 chars (placeholders rejected at startup) |
+| `JWT_REFRESH_SECRET` | **Required** | Random string >= 32 chars (placeholders rejected at startup) |
+| `JWT_ACCESS_EXPIRES_IN` | Optional | `15m` (default) |
+| `JWT_REFRESH_EXPIRES_IN` | Optional | `7d` (default) |
+
+#### CORS & Cross-Origin Refresh Cookies (Cloudflare Pages <-> Render)
+| Variable | Requirement | Notes |
+| --- | --- | --- |
+| `FRONTEND_URL` | **Required** | Cloudflare Pages URL (e.g. `https://hirevora.pages.dev` or `https://app.yourdomain.com`) |
+| `CORS_ORIGINS` | Optional | Comma-separated additional explicit `https://` origins (e.g. custom domain + preview URL). Wildcards (`*`) are rejected. |
+| `COOKIE_SAME_SITE` | **Required for cross-origin** | `none` when Cloudflare Pages and Render are on different domains; `lax` or `strict` if sharing a custom parent domain/reverse proxy. |
+| `COOKIE_SECURE` | **Required when `SameSite=none`** | `true` (default in `NODE_ENV=production`) |
+
+#### AI & RAG Configuration
+| Variable | Requirement | Notes |
+| --- | --- | --- |
+| `AI_PROVIDER` | Optional (`gemini`) | `gemini`, `openai`, or `none` |
+| `AI_API_KEY` | **Required if AI enabled** | Backend-only Gemini API key |
+| `AI_MODEL` | **Required if AI enabled** | `gemini-3.5-flash-lite` |
+| `AI_TIMEOUT_MS` | Optional | `20000` (default) |
+| `AI_EMBEDDING_PROVIDER` | Optional (`gemini`) | `gemini`, `openai`, or `none` |
+| `AI_EMBEDDING_MODEL` | Optional | `gemini-embedding-001` |
+| `AI_EMBEDDING_DIMENSIONS` | Optional | `768` (must match `vector(768)` columns) |
+
+#### Demo Seed Guard (Keep Disabled in Production)
+| Variable | Requirement | Notes |
+| --- | --- | --- |
+| `ENABLE_DEMO_SEED` | Optional | Must be `false` (or unset) in production |
+| `ENABLE_DEMO_ADMIN` | Optional | Must be `false` (or unset) in production |
 
 ---
 
-## 7. Health-Check Endpoints
+## 5. Post-Deploy Verification Checklist
 
-- `GET /health` -> `200 { "status": "ok" }`
-- `GET /api/health` -> `200` (excluded from global API rate limiter)
-
----
-
-## 8. Staging Deployment Checklist
-
-- [ ] Provision managed PostgreSQL with `pgvector` enabled.
-- [ ] Create private S3/R2 bucket with public access blocked.
-- [ ] Generate unique 32+ character `JWT_SECRET` and `JWT_REFRESH_SECRET`.
-- [ ] Configure `FRONTEND_URL`, `CORS_ORIGINS`, `COOKIE_SAME_SITE`, and `COOKIE_SECURE=true`.
-- [ ] Run `npx prisma migrate deploy` against staging database.
-- [ ] Verify `/api/health` returns `200`.
-- [ ] Verify login, silent `/api/auth/refresh`, and `/api/auth/logout` cookie clearing in browser DevTools.
-- [ ] Verify private PDF resume upload and authenticated download.
-- [ ] Verify `AI_PROVIDER` resume analysis, recommendations, and `/api/assistant/chat`.
+1. Confirm Render health check `/api/health` is green (`200`).
+2. Confirm Cloudflare Pages root and nested routes (e.g. `/login`, `/candidate/jobs`, `/recruiter/assistant`) load without 404.
+3. Verify login sets `HttpOnly; Secure; SameSite=None` `refreshToken` cookie and silent `/api/auth/refresh` succeeds across origins.
+4. Verify `POST /api/auth/logout` clears `refreshToken` with matching cookie attributes.
+5. Verify private PDF resume upload to R2 and authenticated download via `/api/candidates/me/resumes/:id/file`.
+6. If using the RAG Assistant, sign in as an `ADMIN` user and run `POST /api/assistant/docs/reindex` once to index allowlisted platform documentation.
 
 ---
 
-## 9. Rollback & Security Precautions
+## 6. Rollback & Security Precautions
 
-- **Rollback**: Keep previous build artifacts/container tags; additive Prisma migrations preserve existing tables. Avoid destructive down-migrations on live data; restore from pre-deployment database snapshot if schema rollback is required.
-- **Security**:
-  - Never commit `.env` files, API keys, or service credentials.
-  - Keep `ENABLE_DEMO_SEED=false` and `ENABLE_DEMO_ADMIN=false` in production.
-  - Ensure `NODE_ENV=production` behind HTTPS/TLS termination (`trust proxy` is enabled).
+- **Rollback**: Re-deploy the previous Render deploy and Cloudflare Pages deployment from their dashboards. All Prisma migrations are additive; avoid destructive manual SQL against production.
+- **Security**: Never commit `.env` files, rotate secrets immediately if exposed, and keep `ENABLE_DEMO_SEED=false` in production.
