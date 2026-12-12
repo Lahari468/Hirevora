@@ -23,7 +23,7 @@ This guide documents the selected production deployment architecture for Hirevor
 | Variable | Requirement | Example / Notes |
 | --- | --- | --- |
 | `VITE_API_URL` | **Required** | Render backend URL (e.g. `https://hirevora-api.onrender.com`) |
-| `VITE_API_TIMEOUT` | Optional | `30000` (default 30s) |
+| `VITE_API_TIMEOUT` | Optional | Production requests use a 70s minimum to allow Render Free cold starts; larger configured values are honored. Development defaults to 30s. |
 
 > Never place backend secrets (`JWT_SECRET`, `AI_API_KEY`, `S3_SECRET_ACCESS_KEY`, `DATABASE_URL`) in `VITE_*` variables.
 
