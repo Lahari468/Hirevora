@@ -8,7 +8,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { Button } from "../components/ui/Button.js";
-import { HirevoraLogo } from "../components/brand/HirevoraLogo.js";
+import { HirevoraLogo } from "../components/brand/HireVoraLogo.js";
 
 const FEATURES = [
   {

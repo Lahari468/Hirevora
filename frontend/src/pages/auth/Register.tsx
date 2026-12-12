@@ -10,7 +10,7 @@ import { Button } from "../../components/ui/Button.js";
 import { useAuth } from "../../context/AuthContext.js";
 import { ROLE_HOME_PATH } from "../../navigation/navConfig.js";
 import type { ApiResponse } from "../../types/index.js";
-import { HirevoraLogo } from "../../components/brand/HirevoraLogo.js";
+import { HirevoraLogo } from "../../components/brand/HireVoraLogo.js";
 
 const passwordSchema = z
   .string()

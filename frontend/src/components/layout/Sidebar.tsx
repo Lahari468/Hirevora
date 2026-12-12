@@ -4,7 +4,7 @@ import { cn } from "../../lib/cn.js";
 import { NAV_BY_ROLE, SECONDARY_NAV_BY_ROLE } from "../../navigation/navConfig.js";
 import type { UserRole } from "../../types/index.js";
 import { useAuth } from "../../context/AuthContext.js";
-import { HirevoraLogo } from "../brand/HirevoraLogo.js";
+import { HirevoraLogo } from "../brand/HireVoraLogo.js";
 
 interface SidebarProps {
   role: UserRole;
