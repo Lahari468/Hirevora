@@ -20,7 +20,7 @@ const PROFILE_FIELDS = ["headline", "bio", "phone", "location", "experienceYears
 
 export function CandidateDashboard(): JSX.Element {
   const { user } = useAuth();
-  const { applications, isLoading: appsLoading } = useApplications({ page: 1, limit: 5, sort: "newest" });
+  const { applications, pagination: appsPagination, isLoading: appsLoading } = useApplications({ page: 1, limit: 5, sort: "newest" });
   const { pagination: savedPagination, isLoading: savedLoading } = useSavedJobs();
   const { interviews, isLoading: interviewsLoading } = useInterviews();
   const { data: profile, isLoading: profileLoading } = useCandidateProfile();
@@ -53,7 +53,7 @@ export function CandidateDashboard(): JSX.Element {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Applications"
-          value={appsLoading ? "–" : applications.length}
+          value={appsLoading ? "–" : appsPagination?.total ?? applications.length}
           icon={<Send className="h-4 w-4" />}
         />
         <StatCard

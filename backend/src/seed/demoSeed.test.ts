@@ -261,11 +261,11 @@ describe("demoSeed", () => {
     });
 
     expect(first.adminCreated).toBe(false);
-    expect(first.candidatesCreated).toBe(10);
-    expect(first.recruitersCreated).toBe(4);
-    expect(first.companiesCreated).toBe(4);
-    expect(first.jobsCreated).toBe(13);
-    expect(first.applicationsCreated).toBe(27);
+    expect(first.candidatesCreated).toBe(22);
+    expect(first.recruitersCreated).toBe(9);
+    expect(first.companiesCreated).toBe(9);
+    expect(first.jobsCreated).toBe(32);
+    expect(first.applicationsCreated).toBe(84);
     expect(first.savedJobsCreated).toBe(6);
     expect(first.interviewsCreated).toBeGreaterThan(0);
     expect(first.offersCreated).toBeGreaterThan(0);

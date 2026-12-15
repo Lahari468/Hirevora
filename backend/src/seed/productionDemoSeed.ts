@@ -191,6 +191,8 @@ export async function runProductionDemoSeed(
       bio: candidate.bio,
       location: candidate.location,
       experienceYears: candidate.experienceYears,
+      education: candidate.education,
+      phone: candidate.phone ?? null,
     }));
     const profileCounts = await tx.candidateProfile.createMany({
       data: candidateProfiles,
@@ -294,17 +296,18 @@ export async function runProductionDemoSeed(
     summary.existing.jobSkills = jobSkillRows.length - jobSkillCounts.count;
 
     const openJobs = jobRows.filter((job) => job.status === "OPEN");
-    const applicationRows = Array.from({ length: 27 }, (_, index) => {
+    const applicationRows = Array.from({ length: 84 }, (_, index) => {
       const candidateIndex = index % candidateProfiles.length;
-      const job = openJobs[(index + Math.floor(index / candidateProfiles.length)) % openJobs.length];
+      const round = Math.floor(index / candidateProfiles.length);
+      const job = openJobs[(index + round) % openJobs.length];
       return {
         id: deterministicDemoId(namespace, "application", String(index + 1)),
         demoNamespace: namespace,
         candidateId: candidateProfiles[candidateIndex].id,
         jobId: job.id,
         coverLetter: `[DEMO] Excited to apply for the ${job.title} role and contribute to the team.`,
-        status: STATUS_PLAN[index % STATUS_PLAN.length],
-        appliedAt: daysAgo(1 + (index % 18)),
+        status: STATUS_PLAN[(index + round) % STATUS_PLAN.length],
+        appliedAt: daysAgo(1 + (index % 28)),
       };
     });
     const pairs = await tx.application.findMany({
@@ -360,10 +363,10 @@ export async function runProductionDemoSeed(
     summary.created.applicationHistory = historyCounts.count;
     summary.existing.applicationHistory = historyRows.length - historyCounts.count;
 
-    const savedJobRows = Array.from({ length: 6 }, (_, index) => ({
+    const savedJobRows = Array.from({ length: 18 }, (_, index) => ({
       id: deterministicDemoId(namespace, "saved-job", String(index + 1)),
-      candidateId: candidateProfiles[index].id,
-      jobId: openJobs[(index + 2) % openJobs.length].id,
+      candidateId: candidateProfiles[index < 3 ? 0 : index % candidateProfiles.length].id,
+      jobId: openJobs[(index + 5) % openJobs.length].id,
     }));
     const savedCounts = await tx.savedJob.createMany({ data: savedJobRows, skipDuplicates: true });
     summary.created.savedJobs = savedCounts.count;
@@ -414,7 +417,7 @@ export async function runProductionDemoSeed(
     summary.created.offers = offerCounts.count;
     summary.existing.offers = offerRows.length - offerCounts.count;
 
-    const notificationRows = candidateUsers.slice(0, 6).map((user, index) => ({
+    const notificationRows = candidateUsers.slice(0, 14).map((user, index) => ({
       id: deterministicDemoId(namespace, "notification", String(index + 1)),
       userId: user.id,
       type: "APPLICATION_STATUS_CHANGED" as const,
@@ -426,7 +429,46 @@ export async function runProductionDemoSeed(
     summary.created.notifications = notificationCounts.count;
     summary.existing.notifications = notificationRows.length - notificationCounts.count;
 
-    const auditRows = openJobs.slice(0, 4).map((job, index) => ({
+    const messagingApps = applicationRows
+      .filter((application) => application.status === "INTERVIEW" || application.status === "OFFER")
+      .slice(0, 12);
+    const conversationRows = messagingApps.map((application, index) => ({
+      id: deterministicDemoId(namespace, "conversation", String(index + 1)),
+      applicationId: application.id,
+    }));
+    const conversationCounts = await tx.conversation.createMany({ data: conversationRows, skipDuplicates: true });
+    summary.created.conversations = conversationCounts.count;
+    summary.existing.conversations = conversationRows.length - conversationCounts.count;
+
+    const messageRows = messagingApps.flatMap((application, index) => {
+      const conversationId = conversationRows[index].id;
+      const job = jobRows.find((j) => j.id === application.jobId)!;
+      const candidateIndex = candidateProfiles.findIndex((p) => p.id === application.candidateId);
+      const candidateUserId = candidateUsers[candidateIndex >= 0 ? candidateIndex : 0].id;
+      return [
+        {
+          id: deterministicDemoId(namespace, "message", `${index + 1}:recruiter`),
+          conversationId,
+          senderId: job.recruiterId,
+          content: `[DEMO] Hi! Thanks for applying to ${job.title}. Would you be available to connect this week?`,
+          isRead: true,
+          createdAt: daysAgo(3),
+        },
+        {
+          id: deterministicDemoId(namespace, "message", `${index + 1}:candidate`),
+          conversationId,
+          senderId: candidateUserId,
+          content: "[DEMO] Thank you! I am available any afternoon this week and look forward to speaking with you.",
+          isRead: index % 2 === 0,
+          createdAt: daysAgo(2),
+        },
+      ];
+    });
+    const messageCounts = await tx.message.createMany({ data: messageRows, skipDuplicates: true });
+    summary.created.messages = messageCounts.count;
+    summary.existing.messages = messageRows.length - messageCounts.count;
+
+    const auditRows = openJobs.slice(0, 10).map((job, index) => ({
       id: deterministicDemoId(namespace, "audit-log", String(index + 1)),
       userId: job.recruiterId,
       action: AuditAction.JOB_PUBLISHED,
