@@ -109,4 +109,62 @@ describe("RecommendedJobsSection", () => {
 
     expect(await screen.findByText("Unable to load job recommendations")).toBeInTheDocument();
   });
+
+  it("shows 'Insufficient data' instead of a misleading percentage when 0/3 signals are available", async () => {
+    mockGetRecommendedJobs.mockResolvedValueOnce({
+      success: true,
+      message: "ok",
+      data: {
+        items: [
+          {
+            matchScore: 7.5,
+            breakdown: {
+              semanticSimilarity: { score: 0, weight: 0.5, weightedScore: 0, available: false, usedFallback: true },
+              skillOverlap: { score: 0, weight: 0.35, weightedScore: 0, available: false, usedFallback: true },
+              experienceFit: { score: 50, weight: 0.15, weightedScore: 7.5, available: false, usedFallback: true },
+            },
+            matchedSkills: [],
+            missingRequiredSkills: ["TypeScript"],
+            missingPreferredSkills: [],
+            explanation: "No confirmed skill overlap with listed job skills yet.",
+            dataCompleteness: {
+              isComplete: false,
+              availableComponents: 0,
+              totalComponents: 3,
+              semanticAvailable: false,
+              skillsAvailable: false,
+              experienceAvailable: false,
+              hasConfirmedCandidateSkills: false,
+              missingDataNotes: ["Candidate has no confirmed profile skills yet."],
+            },
+            job: {
+              id: "job-2",
+              title: "Frontend Developer",
+              location: "Remote",
+              employmentType: "FULL_TIME",
+              experienceMin: 1,
+              experienceMax: 3,
+              salaryMin: null,
+              salaryMax: null,
+              createdAt: "2026-10-01T00:00:00.000Z",
+              company: { id: "c2", name: "Beta Inc", location: "Remote", logoUrl: null },
+            },
+            hasApplied: false,
+            isSaved: false,
+          },
+        ],
+        pagination: { total: 1, page: 1, limit: 3, totalPages: 1, hasNext: false, hasPrev: false },
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <RecommendedJobsSection />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText("Frontend Developer")).toBeInTheDocument();
+    expect(screen.getByText("Insufficient data")).toBeInTheDocument();
+    expect(screen.queryByText("7.5% match")).not.toBeInTheDocument();
+  });
 });

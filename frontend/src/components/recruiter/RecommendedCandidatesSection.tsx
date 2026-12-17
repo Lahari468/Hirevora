@@ -84,14 +84,18 @@ export function RecommendedCandidatesSection({
                         <StatusBadge status={item.applicationStatus} />
                         <Badge
                           variant={
-                            item.matchScore >= 70
+                            item.dataCompleteness.availableComponents === 0
+                              ? "neutral"
+                              : item.matchScore >= 70
                               ? "success"
                               : item.matchScore >= 45
                               ? "info"
                               : "neutral"
                           }
                         >
-                          {item.matchScore}% match
+                          {item.dataCompleteness.availableComponents === 0
+                            ? "Insufficient data"
+                            : `${item.matchScore}% match`}
                         </Badge>
                       </div>
                       {item.candidate.headline && (

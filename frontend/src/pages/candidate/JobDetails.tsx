@@ -133,6 +133,40 @@ export function JobDetails(): JSX.Element {
               <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-navy-700">
                 {job.description}
               </p>
+
+              {((job.requiredSkills && job.requiredSkills.length > 0) ||
+                (job.preferredSkills && job.preferredSkills.length > 0)) && (
+                <div className="mt-5 space-y-3 border-t border-surface-border pt-4">
+                  {job.requiredSkills && job.requiredSkills.length > 0 && (
+                    <div>
+                      <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-navy-500">
+                        Required skills
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {job.requiredSkills.map((skill) => (
+                          <Badge key={`req-${skill}`} variant="accent">
+                            {skill}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {job.preferredSkills && job.preferredSkills.length > 0 && (
+                    <div>
+                      <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-navy-500">
+                        Preferred skills
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {job.preferredSkills.map((skill) => (
+                          <Badge key={`pref-${skill}`} variant="neutral">
+                            {skill}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>

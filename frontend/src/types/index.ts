@@ -113,6 +113,7 @@ export interface CandidateProfile {
     name: string;
     email: string;
   };
+  skills?: string[];
 }
 
 export interface UpdateCandidateProfilePayload {

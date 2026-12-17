@@ -5,6 +5,7 @@ import { z } from "zod";
 import { AppShell } from "../../components/layout/AppShell.js";
 import { PageHeader } from "../../components/layout/PageHeader.js";
 import { Card, CardContent, CardHeader } from "../../components/ui/Card.js";
+import { Badge } from "../../components/ui/Badge.js";
 import { Input } from "../../components/ui/Input.js";
 import { Textarea } from "../../components/ui/Textarea.js";
 import { Button } from "../../components/ui/Button.js";
@@ -181,7 +182,29 @@ export function CandidateProfilePage(): JSX.Element {
         </div>
       </form>
 
-      <div className="mt-8">
+      <div className="mt-8 space-y-6">
+        <Card>
+          <CardHeader
+            title="Confirmed skills"
+            subtitle="Skills confirmed on your profile and used for job recommendations."
+          />
+          <CardContent>
+            {profile.skills && profile.skills.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {profile.skills.map((skill) => (
+                  <Badge key={skill} variant="accent">
+                    {skill}
+                  </Badge>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-navy-500">
+                No confirmed skills yet. Upload and analyze a resume below to extract and confirm your skills.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
         <ResumeAnalysisSection resumes={resumes} resumesLoading={resumesLoading} />
       </div>
     </AppShell>
