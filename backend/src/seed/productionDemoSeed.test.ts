@@ -40,6 +40,19 @@ function createSeedClient(initialRows: Record<string, Array<Record<string, any>>
         rows.push(row);
         return row;
       }),
+      updateMany: vi.fn(async ({ where, data }: any) => {
+        let count = 0;
+        for (const row of rows) {
+          const matchesId = !where?.id || row.id === where.id;
+          const matchesNs =
+            where?.demoNamespace === undefined || row.demoNamespace === where.demoNamespace;
+          if (matchesId && matchesNs) {
+            Object.assign(row, data);
+            count += 1;
+          }
+        }
+        return { count };
+      }),
     };
   };
   const names = [
@@ -110,8 +123,8 @@ describe("production demo seed safeguards", () => {
     expect(records.get("user")?.find((row) => row.id === realUser.id)).toEqual(realUser);
     expect(records.get("application")?.find((row) => row.id === realApplication.id)).toEqual(realApplication);
     expect(records.get("company")?.filter((row) => row.demoNamespace === baseOptions.namespace)
-      .every((row) => row.name.startsWith("Demo · "))).toBe(true);
+      .every((row) => !row.name.startsWith("Demo · "))).toBe(true);
     expect(records.get("job")?.filter((row) => row.demoNamespace === baseOptions.namespace)
-      .every((row) => row.title.startsWith("[Demo] "))).toBe(true);
+      .every((row) => !row.title.startsWith("[Demo] "))).toBe(true);
   });
 });

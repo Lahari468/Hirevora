@@ -56,7 +56,58 @@ export interface DemoCandidateSpec {
   experienceYears: number;
   education: string;
   phone?: string;
+  linkedinUrl?: string;
+  githubUrl?: string;
   skills: string[];
+}
+
+export function getCandidateProfileExtras(
+  candidate: DemoCandidateSpec,
+  index: number
+): { phone: string; linkedinUrl: string; githubUrl: string } {
+  const slug = candidate.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return {
+    phone: candidate.phone ?? `+1-555-01${String(index + 1).padStart(2, "0")}`,
+    linkedinUrl: candidate.linkedinUrl ?? `https://linkedin.com/in/${slug}`,
+    githubUrl: candidate.githubUrl ?? `https://github.com/${slug}`,
+  };
+}
+
+export function formatDemoJobDescription(job: {
+  title: string;
+  companyName: string;
+  location: string;
+  employmentType: EmploymentType;
+  experienceMin: number;
+  experienceMax: number;
+  description: string;
+  requiredSkills: string[];
+  preferredSkills: string[];
+}): string {
+  const reqList = job.requiredSkills.join(", ");
+  const prefList = job.preferredSkills.length > 0 ? job.preferredSkills.join(", ") : "Cross-functional collaboration";
+  const expLabel =
+    job.experienceMin === 0 && job.experienceMax <= 1
+      ? "0–1 years (Entry / Internship)"
+      : `${job.experienceMin}–${job.experienceMax} years`;
+
+  return [
+    job.description,
+    "",
+    "Key Responsibilities:",
+    `• Design, build, and maintain production features for ${job.companyName} as a ${job.title}.`,
+    `• Collaborate with product, design, and engineering peers through code reviews and technical planning.`,
+    `• Write reliable automated tests, monitor service health, and continuously improve system quality.`,
+    "",
+    "Qualifications & Requirements:",
+    `• ${expLabel} of hands-on experience in software engineering or related technical projects.`,
+    `• Strong proficiency in ${reqList}.`,
+    `• Familiarity with ${prefList} is a strong plus.`,
+    `• Work arrangement: ${job.location} (${job.employmentType.replace("_", " ").toLowerCase()}).`,
+  ].join("\n");
 }
 
 export const DEMO_CANDIDATES: DemoCandidateSpec[] = [
@@ -1069,6 +1120,7 @@ export async function runDemoSeed(
       profileId = existingUser.candidateProfile.id;
     } else if (existingUser) {
       userId = existingUser.id;
+      const extras = getCandidateProfileExtras(c, candidateProfiles.length);
       const profile = await prisma.candidateProfile.create({
         data: {
           userId: existingUser.id,
@@ -1077,7 +1129,9 @@ export async function runDemoSeed(
           location: c.location,
           experienceYears: c.experienceYears,
           education: c.education,
-          phone: c.phone ?? null,
+          phone: extras.phone,
+          linkedinUrl: extras.linkedinUrl,
+          githubUrl: extras.githubUrl,
         },
       });
       profileId = profile.id;
@@ -1091,6 +1145,7 @@ export async function runDemoSeed(
           isActive: true,
         },
       });
+      const extras = getCandidateProfileExtras(c, candidateProfiles.length);
       const profile = await prisma.candidateProfile.create({
         data: {
           userId: user.id,
@@ -1099,7 +1154,9 @@ export async function runDemoSeed(
           location: c.location,
           experienceYears: c.experienceYears,
           education: c.education,
-          phone: c.phone ?? null,
+          phone: extras.phone,
+          linkedinUrl: extras.linkedinUrl,
+          githubUrl: extras.githubUrl,
         },
       });
       userId = user.id;
@@ -1157,7 +1214,7 @@ export async function runDemoSeed(
         experienceMax: j.experienceMax,
         salaryMin: j.salaryMin,
         salaryMax: j.salaryMax,
-        description: j.description,
+        description: formatDemoJobDescription(j),
         createdAt: daysAgo(j.daysAgoCreated),
       },
     });

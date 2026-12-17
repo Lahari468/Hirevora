@@ -6,6 +6,8 @@ import {
   DEMO_COMPANIES,
   DEMO_JOBS,
   DEMO_RECRUITERS,
+  formatDemoJobDescription,
+  getCandidateProfileExtras,
 } from "./demoSeed.js";
 
 export interface ProductionDemoSeedOptions {
@@ -130,13 +132,13 @@ export async function runProductionDemoSeed(
   return prisma.$transaction(async (tx) => {
     // Serialize reruns for this namespace. A concurrent invocation waits, then
     // observes and verifies the complete first run.
-    await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${namespace}))`);
+    await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${namespace}))::text`);
 
     const companies = DEMO_COMPANIES.map((company) => ({
       id: deterministicDemoId(namespace, "company", company.name),
       demoNamespace: namespace,
       ...company,
-      name: `Demo · ${company.name}`,
+      name: company.name,
     }));
     const companyCounts = await insertNamespacedRows(
       tx.company as unknown as CoreDelegate,
@@ -144,13 +146,26 @@ export async function runProductionDemoSeed(
       "company",
       namespace
     );
+    if (companyCounts.existing > 0) {
+      for (const company of companies) {
+        await tx.company.updateMany({
+          where: { id: company.id, demoNamespace: namespace },
+          data: {
+            name: company.name,
+            description: company.description,
+            website: company.website,
+            location: company.location,
+          },
+        });
+      }
+    }
     addCount(summary, "companies", companyCounts);
     const companyIds = new Map(companies.map((company, index) => [DEMO_COMPANIES[index].name, company.id]));
 
     const candidateUsers = DEMO_CANDIDATES.map((candidate, index) => ({
       id: deterministicDemoId(namespace, "user-candidate", String(index + 1)),
       demoNamespace: namespace,
-      name: `Demo Candidate · ${candidate.name}`,
+      name: candidate.name,
       email: `demo-candidate-${index + 1}+${tag}@hirevora.demo`,
       passwordHash,
       role: "CANDIDATE" as const,
@@ -159,7 +174,7 @@ export async function runProductionDemoSeed(
     const recruiterUsers = DEMO_RECRUITERS.map((recruiter, index) => ({
       id: deterministicDemoId(namespace, "user-recruiter", String(index + 1)),
       demoNamespace: namespace,
-      name: `Demo Recruiter · ${recruiter.name}`,
+      name: recruiter.name,
       email: `demo-recruiter-${index + 1}+${tag}@hirevora.demo`,
       passwordHash,
       role: "RECRUITER" as const,
@@ -182,22 +197,52 @@ export async function runProductionDemoSeed(
       "user",
       namespace
     );
+    if (userCounts.existing > 0) {
+      for (const user of allUsers) {
+        await tx.user.updateMany({
+          where: { id: user.id, demoNamespace: namespace },
+          data: { name: user.name },
+        });
+      }
+    }
     addCount(summary, "users", userCounts);
 
-    const candidateProfiles = DEMO_CANDIDATES.map((candidate, index) => ({
-      id: deterministicDemoId(namespace, "candidate-profile", String(index + 1)),
-      userId: candidateUsers[index].id,
-      headline: candidate.headline,
-      bio: candidate.bio,
-      location: candidate.location,
-      experienceYears: candidate.experienceYears,
-      education: candidate.education,
-      phone: candidate.phone ?? null,
-    }));
+    const candidateProfiles = DEMO_CANDIDATES.map((candidate, index) => {
+      const extras = getCandidateProfileExtras(candidate, index);
+      return {
+        id: deterministicDemoId(namespace, "candidate-profile", String(index + 1)),
+        userId: candidateUsers[index].id,
+        headline: candidate.headline,
+        bio: candidate.bio,
+        location: candidate.location,
+        experienceYears: candidate.experienceYears,
+        education: candidate.education,
+        phone: extras.phone,
+        linkedinUrl: extras.linkedinUrl,
+        githubUrl: extras.githubUrl,
+      };
+    });
     const profileCounts = await tx.candidateProfile.createMany({
       data: candidateProfiles,
       skipDuplicates: true,
     });
+    if (candidateProfiles.length - profileCounts.count > 0) {
+      for (const profile of candidateProfiles) {
+        await tx.candidateProfile.updateMany({
+          where: { id: profile.id, user: { demoNamespace: namespace } },
+          data: {
+            headline: profile.headline,
+            bio: profile.bio,
+            location: profile.location,
+            experienceYears: profile.experienceYears,
+            education: profile.education,
+            phone: profile.phone,
+            linkedinUrl: profile.linkedinUrl,
+            githubUrl: profile.githubUrl,
+          },
+        });
+      }
+    }
     summary.created.candidateProfiles = profileCounts.count;
     summary.existing.candidateProfiles = candidateProfiles.length - profileCounts.count;
 
@@ -255,8 +300,8 @@ export async function runProductionDemoSeed(
       demoNamespace: namespace,
       companyId: companyIds.get(job.companyName)!,
       recruiterId: recruiterIdByEmail.get(job.recruiterEmail)!,
-      title: `[Demo] ${job.title}`,
-      description: `[DEMO] ${job.description}`,
+      title: job.title,
+      description: formatDemoJobDescription(job),
       location: job.location,
       employmentType: job.employmentType,
       status: job.status,
@@ -272,6 +317,24 @@ export async function runProductionDemoSeed(
       "job",
       namespace
     );
+    if (jobCounts.existing > 0) {
+      for (const job of jobRows) {
+        await tx.job.updateMany({
+          where: { id: job.id, demoNamespace: namespace },
+          data: {
+            title: job.title,
+            description: job.description,
+            location: job.location,
+            employmentType: job.employmentType,
+            status: job.status,
+            experienceMin: job.experienceMin,
+            experienceMax: job.experienceMax,
+            salaryMin: job.salaryMin,
+            salaryMax: job.salaryMax,
+          },
+        });
+      }
+    }
     addCount(summary, "jobs", jobCounts);
 
     const jobSkillRows = DEMO_JOBS.flatMap((job, index) => {
@@ -305,7 +368,7 @@ export async function runProductionDemoSeed(
         demoNamespace: namespace,
         candidateId: candidateProfiles[candidateIndex].id,
         jobId: job.id,
-        coverLetter: `[DEMO] Excited to apply for the ${job.title} role and contribute to the team.`,
+        coverLetter: `Excited to apply for the ${job.title} role and contribute to the engineering team.`,
         status: STATUS_PLAN[(index + round) % STATUS_PLAN.length],
         appliedAt: daysAgo(1 + (index % 28)),
       };
@@ -407,7 +470,7 @@ export async function runProductionDemoSeed(
         salary: 140000 + offset * 5000,
         startDate: daysFromNow(21 + offset * 3),
         expiryDate: daysFromNow(7 + offset * 2),
-        notes: `[DEMO] Compensation offer for ${jobRows.find((job) => job.id === application.jobId)!.title}.`,
+        notes: `Compensation offer for ${jobRows.find((job) => job.id === application.jobId)!.title}.`,
         status,
         acceptedAt: status === "ACCEPTED" ? daysAgo(1) : null,
         rejectedAt: status === "REJECTED" ? daysAgo(1) : null,
@@ -421,8 +484,8 @@ export async function runProductionDemoSeed(
       id: deterministicDemoId(namespace, "notification", String(index + 1)),
       userId: user.id,
       type: "APPLICATION_STATUS_CHANGED" as const,
-      title: `[DEMO] Application update ${index + 1}`,
-      message: "Your demo application status has been updated.",
+      title: `Application update ${index + 1}`,
+      message: "Your application status has been updated.",
       isRead: index % 2 === 0,
     }));
     const notificationCounts = await tx.notification.createMany({ data: notificationRows, skipDuplicates: true });
@@ -450,7 +513,7 @@ export async function runProductionDemoSeed(
           id: deterministicDemoId(namespace, "message", `${index + 1}:recruiter`),
           conversationId,
           senderId: job.recruiterId,
-          content: `[DEMO] Hi! Thanks for applying to ${job.title}. Would you be available to connect this week?`,
+          content: `Hi! Thanks for applying to ${job.title}. Would you be available to connect this week?`,
           isRead: true,
           createdAt: daysAgo(3),
         },
@@ -458,7 +521,7 @@ export async function runProductionDemoSeed(
           id: deterministicDemoId(namespace, "message", `${index + 1}:candidate`),
           conversationId,
           senderId: candidateUserId,
-          content: "[DEMO] Thank you! I am available any afternoon this week and look forward to speaking with you.",
+          content: "Thank you! I am available any afternoon this week and look forward to speaking with you.",
           isRead: index % 2 === 0,
           createdAt: daysAgo(2),
         },

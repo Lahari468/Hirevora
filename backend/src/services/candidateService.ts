@@ -20,6 +20,19 @@ interface CandidateProfileResponse {
     name: string;
     email: string;
   };
+  skills?: string[];
+}
+
+function mapCandidateProfile(
+  profile: {
+    skills?: Array<{ skill: { name: string } }>;
+  } & Omit<CandidateProfileResponse, "skills">
+): CandidateProfileResponse {
+  const { skills, ...rest } = profile;
+  return {
+    ...rest,
+    skills: skills ? skills.map((cs) => cs.skill.name) : [],
+  };
 }
 
 /**
@@ -38,6 +51,10 @@ export const getCandidateProfile = async (
           email: true,
         },
       },
+      skills: {
+        include: { skill: { select: { name: true } } },
+        orderBy: { createdAt: "asc" },
+      },
     },
   });
 
@@ -45,7 +62,7 @@ export const getCandidateProfile = async (
     throw new NotFoundError("Candidate profile not found");
   }
 
-  return candidateProfile as CandidateProfileResponse;
+  return mapCandidateProfile(candidateProfile);
 };
 
 /**
@@ -79,7 +96,7 @@ export const updateCandidateProfile = async (
     updateData.location = data.location || null;
   }
   if (data.experienceYears !== undefined) {
-    updateData.experienceYears = data.experienceYears || null;
+    updateData.experienceYears = data.experienceYears ?? null;
   }
   if (data.education !== undefined) {
     updateData.education = data.education || null;
@@ -102,8 +119,12 @@ export const updateCandidateProfile = async (
           email: true,
         },
       },
+      skills: {
+        include: { skill: { select: { name: true } } },
+        orderBy: { createdAt: "asc" },
+      },
     },
   });
 
-  return updated as CandidateProfileResponse;
+  return mapCandidateProfile(updated);
 };
