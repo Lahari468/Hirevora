@@ -10,6 +10,18 @@ export const CHART_COLORS = {
   warning500: "#f59e0b",
   danger500: "#ef4444",
   info500: "#3b82f6",
+  border: "#E2DFD7",
+  surfaceHover: "#FAF9F6",
+};
+
+export const CHART_AXIS_TICK = { fontSize: 11, fill: CHART_COLORS.navy400 };
+export const CHART_TOOLTIP_STYLE = {
+  backgroundColor: "#FFFFFF",
+  borderColor: "#E2DFD7",
+  borderRadius: "8px",
+  boxShadow: "0 4px 12px -2px rgba(16, 24, 40, 0.12)",
+  fontSize: "12px",
+  color: "#102a43",
 };
 
 /** Real ApplicationStatus enum values mapped to a chart color that matches StatusBadge's semantics. */

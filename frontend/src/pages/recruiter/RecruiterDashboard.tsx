@@ -73,12 +73,21 @@ export function RecruiterDashboard(): JSX.Element {
           </div>
 
           <div className="mt-6">
-            <ContentCard title="Hiring Pipeline" subtitle="Applications across all your jobs, by stage">
+            <ContentCard
+              title="Hiring Pipeline"
+              subtitle="Applications across all your jobs, by stage"
+              action={
+                <Link to="/recruiter/ats" className="text-sm font-medium text-accent-600 hover:text-accent-700">
+                  Open ATS board
+                </Link>
+              }
+            >
               <Pipeline
                 stages={PIPELINE_STAGES.map((stage) => ({
                   key: stage.key,
                   label: stage.label,
                   count: stats.applications.byStatus[stage.key] ?? 0,
+                  href: `/recruiter/ats`,
                 }))}
               />
             </ContentCard>
@@ -102,14 +111,19 @@ export function RecruiterDashboard(): JSX.Element {
               ) : (
                 <ul className="divide-y divide-surface-border">
                   {stats.recentApplications.map((app) => (
-                    <li key={app.id} className="flex items-center justify-between gap-3 px-5 py-3">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-navy-800">{app.candidate.name}</p>
-                        <p className="truncate text-xs text-navy-500">
-                          {app.job?.title ?? "Job removed"} · Applied {formatDate(app.appliedAt)}
-                        </p>
-                      </div>
-                      <StatusBadge status={app.status} />
+                    <li key={app.id}>
+                      <Link
+                        to={`/recruiter/applications/${app.id}`}
+                        className="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-surface-subtle"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-navy-800">{app.candidate.name}</p>
+                          <p className="truncate text-xs text-navy-500">
+                            {app.job?.title ?? "Job removed"} · Applied {formatDate(app.appliedAt)}
+                          </p>
+                        </div>
+                        <StatusBadge status={app.status} />
+                      </Link>
                     </li>
                   ))}
                 </ul>

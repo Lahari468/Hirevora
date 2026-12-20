@@ -8,7 +8,12 @@ import { ContentCard } from "../../components/dashboard/ContentCard.js";
 import { ErrorState } from "../../components/ui/ErrorState.js";
 import { LoadingSpinner } from "../../components/ui/LoadingSpinner.js";
 import { useAdminAnalytics } from "../../hooks/useAdminAnalytics.js";
-import { APPLICATION_STATUS_CHART_COLOR, CHART_COLORS } from "../../lib/chartColors.js";
+import {
+  APPLICATION_STATUS_CHART_COLOR,
+  CHART_AXIS_TICK,
+  CHART_COLORS,
+  CHART_TOOLTIP_STYLE,
+} from "../../lib/chartColors.js";
 import type { ApplicationStatus } from "../../types/index.js";
 
 const STAGE_ORDER: ApplicationStatus[] = [
@@ -99,10 +104,10 @@ export function Analytics(): JSX.Element {
               <div className="h-56 w-full" role="img" aria-label="Bar chart of users by role">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={userBreakdown}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e4e7ec" vertical={false} />
-                    <XAxis dataKey="role" tick={{ fontSize: 11, fill: "#6b7d99" }} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#6b7d99" }} />
-                    <Tooltip cursor={{ fill: "#f6f7f9" }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.border} vertical={false} />
+                    <XAxis dataKey="role" tick={CHART_AXIS_TICK} axisLine={false} tickLine={false} />
+                    <YAxis allowDecimals={false} tick={CHART_AXIS_TICK} axisLine={false} tickLine={false} />
+                    <Tooltip cursor={{ fill: CHART_COLORS.surfaceHover }} contentStyle={CHART_TOOLTIP_STYLE} />
                     <Bar dataKey="count" fill={CHART_COLORS.accent600} radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -113,10 +118,10 @@ export function Analytics(): JSX.Element {
               <div className="h-56 w-full" role="img" aria-label="Bar chart of jobs by status">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={jobBreakdown}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e4e7ec" vertical={false} />
-                    <XAxis dataKey="status" tick={{ fontSize: 11, fill: "#6b7d99" }} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#6b7d99" }} />
-                    <Tooltip cursor={{ fill: "#f6f7f9" }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.border} vertical={false} />
+                    <XAxis dataKey="status" tick={CHART_AXIS_TICK} axisLine={false} tickLine={false} />
+                    <YAxis allowDecimals={false} tick={CHART_AXIS_TICK} axisLine={false} tickLine={false} />
+                    <Tooltip cursor={{ fill: CHART_COLORS.surfaceHover }} contentStyle={CHART_TOOLTIP_STYLE} />
                     <Bar dataKey="count" fill={CHART_COLORS.navy900} radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -129,10 +134,10 @@ export function Analytics(): JSX.Element {
               <div className="h-64 w-full" role="img" aria-label="Bar chart of applications by status">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={applicationBreakdown}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e4e7ec" vertical={false} />
-                    <XAxis dataKey="status" tick={{ fontSize: 10, fill: "#6b7d99" }} interval={0} angle={-20} textAnchor="end" height={50} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#6b7d99" }} />
-                    <Tooltip cursor={{ fill: "#f6f7f9" }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.border} vertical={false} />
+                    <XAxis dataKey="status" tick={{ fontSize: 10, fill: CHART_COLORS.navy400 }} axisLine={false} tickLine={false} interval={0} angle={-20} textAnchor="end" height={50} />
+                    <YAxis allowDecimals={false} tick={CHART_AXIS_TICK} axisLine={false} tickLine={false} />
+                    <Tooltip cursor={{ fill: CHART_COLORS.surfaceHover }} contentStyle={CHART_TOOLTIP_STYLE} />
                     <Bar dataKey="count" radius={[4, 4, 0, 0]}>
                       {applicationBreakdown.map((entry) => (
                         <Cell key={entry.status} fill={APPLICATION_STATUS_CHART_COLOR[entry.status]} />
@@ -150,10 +155,10 @@ export function Analytics(): JSX.Element {
                 <div className="h-64 w-full" role="img" aria-label="Bar chart of reports by status">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={reportBreakdown}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e4e7ec" vertical={false} />
-                      <XAxis dataKey="status" tick={{ fontSize: 11, fill: "#6b7d99" }} />
-                      <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#6b7d99" }} />
-                      <Tooltip cursor={{ fill: "#f6f7f9" }} />
+                      <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.border} vertical={false} />
+                      <XAxis dataKey="status" tick={CHART_AXIS_TICK} axisLine={false} tickLine={false} />
+                      <YAxis allowDecimals={false} tick={CHART_AXIS_TICK} axisLine={false} tickLine={false} />
+                      <Tooltip cursor={{ fill: CHART_COLORS.surfaceHover }} contentStyle={CHART_TOOLTIP_STYLE} />
                       <Bar dataKey="count" radius={[4, 4, 0, 0]}>
                         {reportBreakdown.map((entry) => (
                           <Cell key={entry.status} fill={REPORT_STATUS_COLOR[entry.status]} />

@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { ExternalLink, MapPin } from "lucide-react";
 import { AppShell } from "../../components/layout/AppShell.js";
 import { PageHeader } from "../../components/layout/PageHeader.js";
+import { Avatar } from "../../components/ui/Avatar.js";
 import { Card, CardContent, CardHeader } from "../../components/ui/Card.js";
 import { Badge } from "../../components/ui/Badge.js";
 import { Input } from "../../components/ui/Input.js";
@@ -110,9 +112,78 @@ export function CandidateProfilePage(): JSX.Element {
     );
   }
 
+  const completionFields = [
+    profile.headline,
+    profile.bio,
+    profile.phone,
+    profile.location,
+    profile.experienceYears !== null && profile.experienceYears !== undefined ? "yes" : null,
+    profile.education,
+  ];
+  const completionPct = Math.round(
+    (completionFields.filter((v) => Boolean(v)).length / completionFields.length) * 100
+  );
+
   return (
     <AppShell title="My Profile">
       <PageHeader title="My Profile" description="Keep your information up to date for recruiters." />
+
+      <Card className="mb-6">
+        <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-4">
+            <Avatar name={profile.user.name} size="lg" />
+            <div className="min-w-0">
+              <h2 className="truncate text-lg font-semibold text-navy-900">{profile.user.name}</h2>
+              <p className="truncate text-sm text-navy-600">
+                {profile.headline || "Add a professional headline below"}
+              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-navy-500">
+                {profile.location && (
+                  <span className="flex items-center gap-1">
+                    <MapPin className="h-3.5 w-3.5" />
+                    {profile.location}
+                  </span>
+                )}
+                {profile.linkedinUrl && (
+                  <a
+                    href={profile.linkedinUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-accent-700 hover:underline"
+                  >
+                    LinkedIn
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+                {profile.githubUrl && (
+                  <a
+                    href={profile.githubUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-accent-700 hover:underline"
+                  >
+                    GitHub
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="w-full sm:w-48">
+            <div className="flex items-center justify-between text-xs font-medium text-navy-600">
+              <span>Profile completion</span>
+              <span className="tabular-nums text-navy-900">{completionPct}%</span>
+            </div>
+            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-surface-muted">
+              <div
+                className="h-full rounded-full bg-accent-600 transition-all"
+                style={{ width: `${completionPct}%` }}
+              />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
         {serverError && (

@@ -62,8 +62,9 @@ export function CandidateDashboard(): JSX.Element {
           icon={<Bookmark className="h-4 w-4" />}
         />
         <StatCard
-          label="Interviews"
-          value={interviewsLoading ? "–" : interviews.length}
+          label="Upcoming Interviews"
+          value={interviewsLoading ? "–" : upcomingInterviews.length}
+          comparison={!interviewsLoading && interviews.length > 0 ? `${interviews.length} total` : undefined}
           icon={<CalendarClock className="h-4 w-4" />}
         />
         <StatCard
@@ -138,12 +139,17 @@ export function CandidateDashboard(): JSX.Element {
           ) : (
             <ul className="divide-y divide-surface-border">
               {upcomingInterviews.map((interview) => (
-                <li key={interview.id} className="px-5 py-3">
-                  <p className="text-sm font-medium text-navy-800">
-                    {interview.job?.title ?? "Interview"}
-                  </p>
-                  <p className="text-xs text-navy-500">{interview.job?.company.name}</p>
-                  <p className="mt-0.5 text-xs text-navy-400">{formatDateTime(interview.scheduledAt)}</p>
+                <li key={interview.id}>
+                  <Link
+                    to="/candidate/interviews"
+                    className="block px-5 py-3 transition-colors hover:bg-surface-subtle"
+                  >
+                    <p className="text-sm font-medium text-navy-800">
+                      {interview.job?.title ?? "Interview"}
+                    </p>
+                    <p className="text-xs text-navy-500">{interview.job?.company.name}</p>
+                    <p className="mt-0.5 text-xs text-navy-400">{formatDateTime(interview.scheduledAt)}</p>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -152,14 +158,20 @@ export function CandidateDashboard(): JSX.Element {
       </div>
 
       {profile && completionPct < 100 && (
-        <div className="mt-6 flex items-center justify-between gap-4 rounded-lg border border-accent-100 bg-accent-50 p-4">
-          <div>
-            <p className="text-sm font-medium text-accent-800">
+        <div className="mt-6 flex flex-col gap-4 rounded-lg border border-accent-200 bg-accent-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex-1">
+            <p className="text-sm font-medium text-accent-900">
               Your profile is {completionPct}% complete
             </p>
             <p className="text-xs text-accent-700">
               A complete profile helps recruiters find and shortlist you faster.
             </p>
+            <div className="mt-2 h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-accent-200">
+              <div
+                className="h-full rounded-full bg-accent-600 transition-all"
+                style={{ width: `${completionPct}%` }}
+              />
+            </div>
           </div>
           <Link to="/candidate/profile">
             <Button variant="secondary" size="sm">

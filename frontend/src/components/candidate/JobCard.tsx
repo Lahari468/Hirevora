@@ -21,6 +21,7 @@ export interface JobCardData {
   salaryMin: number | null;
   salaryMax: number | null;
   company: JobCompany;
+  requiredSkills?: string[];
   createdAt?: string;
   savedAt?: string;
 }
@@ -91,6 +92,19 @@ export function JobCard({ job, isSaved, onToggleSave, isSaving }: JobCardProps):
           <span className="text-xs text-navy-400">Saved {formatDate(job.savedAt)}</span>
         )}
       </div>
+
+      {job.requiredSkills && job.requiredSkills.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {job.requiredSkills.slice(0, 4).map((skill) => (
+            <Badge key={skill} variant="accent">
+              {skill}
+            </Badge>
+          ))}
+          {job.requiredSkills.length > 4 && (
+            <Badge variant="neutral">+{job.requiredSkills.length - 4} more</Badge>
+          )}
+        </div>
+      )}
 
       <div className="mt-1">
         <Link to={`/candidate/jobs/${job.id}`}>

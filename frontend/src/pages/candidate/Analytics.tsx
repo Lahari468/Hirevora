@@ -12,7 +12,13 @@ import { EmptyState } from "../../components/ui/EmptyState.js";
 import { ErrorState } from "../../components/ui/ErrorState.js";
 import { LoadingSpinner } from "../../components/ui/LoadingSpinner.js";
 import { useCandidateAnalytics } from "../../hooks/useCandidateAnalytics.js";
-import { APPLICATION_STATUS_CHART_COLOR, bucketByDay } from "../../lib/chartColors.js";
+import {
+  APPLICATION_STATUS_CHART_COLOR,
+  CHART_AXIS_TICK,
+  CHART_COLORS,
+  CHART_TOOLTIP_STYLE,
+  bucketByDay,
+} from "../../lib/chartColors.js";
 import type { ApplicationStatus } from "../../types/index.js";
 
 const STAGE_ORDER: ApplicationStatus[] = [
@@ -113,10 +119,10 @@ export function Analytics(): JSX.Element {
               <div className="h-64 w-full" role="img" aria-label="Bar chart of your applications by status">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={statusBreakdown}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e4e7ec" vertical={false} />
-                    <XAxis dataKey="status" tick={{ fontSize: 11, fill: "#6b7d99" }} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#6b7d99" }} />
-                    <Tooltip cursor={{ fill: "#f6f7f9" }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.border} vertical={false} />
+                    <XAxis dataKey="status" tick={CHART_AXIS_TICK} axisLine={false} tickLine={false} />
+                    <YAxis allowDecimals={false} tick={CHART_AXIS_TICK} axisLine={false} tickLine={false} />
+                    <Tooltip cursor={{ fill: CHART_COLORS.surfaceHover }} contentStyle={CHART_TOOLTIP_STYLE} />
                     <Bar dataKey="count" radius={[4, 4, 0, 0]}>
                       {statusBreakdown.map((entry) => (
                         <Cell key={entry.status} fill={APPLICATION_STATUS_CHART_COLOR[entry.status]} />
@@ -133,11 +139,11 @@ export function Analytics(): JSX.Element {
               <div className="h-56 w-full" role="img" aria-label="Bar chart of your applications over time">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={timeSeries}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e4e7ec" vertical={false} />
-                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#6b7d99" }} interval="preserveStartEnd" />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#6b7d99" }} />
-                    <Tooltip cursor={{ fill: "#f6f7f9" }} />
-                    <Bar dataKey="count" fill="#4f46e5" radius={[3, 3, 0, 0]} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.border} vertical={false} />
+                    <XAxis dataKey="label" tick={CHART_AXIS_TICK} axisLine={false} tickLine={false} interval="preserveStartEnd" />
+                    <YAxis allowDecimals={false} tick={CHART_AXIS_TICK} axisLine={false} tickLine={false} />
+                    <Tooltip cursor={{ fill: CHART_COLORS.surfaceHover }} contentStyle={CHART_TOOLTIP_STYLE} />
+                    <Bar dataKey="count" fill={CHART_COLORS.accent600} radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
