@@ -14,6 +14,7 @@ import { EmptyState } from "../../components/ui/EmptyState.js";
 import { useCompany } from "../../hooks/useCompany.js";
 import { companyService } from "../../services/companyService.js";
 import { useToast } from "../../context/ToastContext.js";
+import { useAuth } from "../../context/AuthContext.js";
 import type { ApiResponse } from "../../types/index.js";
 
 const companySchema = z.object({
@@ -31,6 +32,7 @@ function isApiResponse(value: unknown): value is ApiResponse {
 }
 
 export function CompanyPage(): JSX.Element {
+  const { user } = useAuth();
   const { data: company, isLoading, error, refetch } = useCompany();
   const { showToast } = useToast();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -157,8 +159,13 @@ export function CompanyPage(): JSX.Element {
         </Card>
 
         <div className="mt-6 flex justify-end">
-          <Button type="submit" isLoading={isSubmitting} disabled={company ? !isDirty : false}>
-            {company ? "Save changes" : "Create company"}
+          <Button
+            type="submit"
+            isLoading={isSubmitting}
+            disabled={(company ? !isDirty : false) || Boolean(user?.isDemo)}
+            title={user?.isDemo ? "Disabled in read-only demo" : undefined}
+          >
+            {user?.isDemo ? "Save changes (Read-only demo)" : company ? "Save changes" : "Create company"}
           </Button>
         </div>
       </form>

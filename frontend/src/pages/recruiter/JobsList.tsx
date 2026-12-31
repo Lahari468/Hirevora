@@ -13,6 +13,7 @@ import { EmptyState } from "../../components/ui/EmptyState.js";
 import { ErrorState } from "../../components/ui/ErrorState.js";
 import { Pagination } from "../../components/ui/Pagination.js";
 import { useRecruiterJobs } from "../../hooks/useRecruiterJobs.js";
+import { useAuth } from "../../context/AuthContext.js";
 import { formatDate, formatEmploymentType } from "../../lib/format.js";
 import type { Job, JobStatus } from "../../types/index.js";
 
@@ -23,6 +24,7 @@ const STATUS_OPTIONS = [
 ];
 
 export function JobsList(): JSX.Element {
+  const { user } = useAuth();
   const { jobs, pagination, filters, updateFilters, isLoading, error, refetch } = useRecruiterJobs();
   const [searchInput, setSearchInput] = useState("");
 
@@ -77,12 +79,18 @@ export function JobsList(): JSX.Element {
         title="Jobs"
         description="Manage the roles you're hiring for."
         actions={
-          <Link to="/recruiter/jobs/new">
-            <Button>
-              <Plus className="h-4 w-4" />
-              Create job
+          user?.isDemo ? (
+            <Button disabled title="Disabled in read-only demo">
+              Create job (Demo)
             </Button>
-          </Link>
+          ) : (
+            <Link to="/recruiter/jobs/new">
+              <Button>
+                <Plus className="h-4 w-4" />
+                Create job
+              </Button>
+            </Link>
+          )
         }
       />
 

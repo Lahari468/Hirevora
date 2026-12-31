@@ -4,7 +4,6 @@ import { jobService } from "../services/jobService.js";
 import { applicationService } from "../services/applicationService.js";
 import type {
   Job,
-  PaginatedResult,
   RecruiterApplicationListItem,
 } from "../types/index.js";
 
@@ -21,12 +20,25 @@ const PAGE_LIMIT = 50;
 export function useRecruiterApplicationsIndex() {
   const [reloadToken, setReloadToken] = useState(0);
 
-  const jobsFetcher = useCallback(
-    () => jobService.listMine({ page: 1, limit: PAGE_LIMIT, sort: "newest" }),
-    []
-  );
-  const jobsState = useAsync<PaginatedResult<Job>>(jobsFetcher, [reloadToken]);
-  const jobs = useMemo(() => jobsState.data?.items ?? [], [jobsState.data]);
+  const jobsFetcher = useCallback(async () => {
+    const all: Job[] = [];
+    let page = 1;
+    let totalPages = 1;
+
+    do {
+      const res = await jobService.listMine({ page, limit: PAGE_LIMIT, sort: "newest" });
+      if (!res.success || !res.data) {
+        return { success: false as const, message: res.message, error: res.error };
+      }
+      all.push(...res.data.items);
+      totalPages = res.data.pagination.totalPages;
+      page += 1;
+    } while (page <= totalPages);
+
+    return { success: true, message: "", data: all };
+  }, []);
+  const jobsState = useAsync<Job[]>(jobsFetcher, [reloadToken]);
+  const jobs = useMemo(() => jobsState.data ?? [], [jobsState.data]);
 
   const appsFetcher = useCallback(async () => {
     const all: IndexedApplication[] = [];

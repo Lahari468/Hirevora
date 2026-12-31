@@ -16,14 +16,13 @@ export interface PipelineProps {
 /** Horizontal stage tracker for application/hiring pipelines (e.g. Applied -> Screening -> Interview -> Offer -> Hired). */
 export function Pipeline({ stages, activeStageKey }: PipelineProps): JSX.Element {
   const total = stages.reduce((sum, s) => sum + s.count, 0);
-  const maxCount = Math.max(1, ...stages.map((s) => s.count));
 
   return (
     <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
       {stages.map((stage) => {
         const isActive = stage.key === activeStageKey;
         const pctOfTotal = total > 0 ? Math.round((stage.count / total) * 100) : 0;
-        const barWidth = stage.count > 0 ? Math.max(8, Math.round((stage.count / maxCount) * 100)) : 0;
+        const barWidth = pctOfTotal;
 
         const cardBody = (
           <>

@@ -39,12 +39,18 @@ export function RecruiterDashboard(): JSX.Element {
             <Link to="/recruiter/applications">
               <Button variant="outline">View applications</Button>
             </Link>
-            <Link to="/recruiter/jobs/new">
-              <Button>
-                Create job
-                <ArrowRight className="h-4 w-4" />
+            {user?.isDemo ? (
+              <Button disabled title="Disabled in read-only demo">
+                Create job (Demo)
               </Button>
-            </Link>
+            ) : (
+              <Link to="/recruiter/jobs/new">
+                <Button>
+                  Create job
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+            )}
           </>
         }
       />
@@ -75,7 +81,7 @@ export function RecruiterDashboard(): JSX.Element {
           <div className="mt-6">
             <ContentCard
               title="Hiring Pipeline"
-              subtitle="Applications across all your jobs, by stage"
+              subtitle="Active pipeline stages across your jobs (share excludes rejected applications)"
               action={
                 <Link to="/recruiter/ats" className="text-sm font-medium text-accent-600 hover:text-accent-700">
                   Open ATS board

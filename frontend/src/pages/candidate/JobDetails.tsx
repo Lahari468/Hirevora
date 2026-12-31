@@ -14,6 +14,7 @@ import { useSavedJobs } from "../../hooks/useSavedJobs.js";
 import { useApplications } from "../../hooks/useApplications.js";
 import { savedJobService } from "../../services/savedJobService.js";
 import { useToast } from "../../context/ToastContext.js";
+import { useAuth } from "../../context/AuthContext.js";
 import {
   formatDate,
   formatEmploymentType,
@@ -25,6 +26,7 @@ export function JobDetails(): JSX.Element {
   const { jobId } = useParams<{ jobId: string }>();
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const { user } = useAuth();
   const { data: job, isLoading, error, refetch } = useJobDetails(jobId);
   const { savedJobs, refetch: refetchSaved } = useSavedJobs();
   const { applications } = useApplications({ page: 1, limit: 50 });
@@ -84,7 +86,8 @@ export function JobDetails(): JSX.Element {
           <button
             type="button"
             onClick={() => void handleToggleSave()}
-            disabled={isSaving}
+            disabled={isSaving || Boolean(user?.isDemo)}
+            title={user?.isDemo ? "Disabled in read-only demo" : undefined}
             className="focus-ring flex items-center gap-1.5 rounded-md border border-surface-border bg-white px-3 py-1.5 text-sm font-medium text-navy-600 hover:bg-surface-muted disabled:opacity-50"
           >
             {isSaved ? (
@@ -189,6 +192,10 @@ export function JobDetails(): JSX.Element {
               ) : isClosed ? (
                 <Button disabled className="w-full">
                   Applications closed
+                </Button>
+              ) : user?.isDemo ? (
+                <Button disabled className="w-full" title="Disabled in read-only demo">
+                  Apply now (Read-only demo)
                 </Button>
               ) : (
                 <Button className="w-full" onClick={() => setIsApplyOpen(true)}>

@@ -11,6 +11,7 @@ import { EmptyState } from "../../components/ui/EmptyState.js";
 import { ErrorState } from "../../components/ui/ErrorState.js";
 import { JobCard } from "../../components/candidate/JobCard.js";
 import { RecommendedJobsSection } from "../../components/candidate/RecommendedJobsSection.js";
+import { useAuth } from "../../context/AuthContext.js";
 import { useJobs } from "../../hooks/useJobs.js";
 import { useSavedJobs } from "../../hooks/useSavedJobs.js";
 import { savedJobService } from "../../services/savedJobService.js";
@@ -25,6 +26,7 @@ const EMPLOYMENT_TYPE_OPTIONS = [
 ];
 
 export function FindJobs(): JSX.Element {
+  const { user } = useAuth();
   const { jobs, pagination, filters, updateFilters, setPage, isLoading, error, refetch } =
     useJobs();
   const { savedJobs, refetch: refetchSaved } = useSavedJobs();
@@ -41,6 +43,7 @@ export function FindJobs(): JSX.Element {
   };
 
   const handleToggleSave = async (jobId: string): Promise<void> => {
+    if (user?.isDemo) return;
     setSavingJobId(jobId);
     try {
       if (savedJobIds.has(jobId)) {
@@ -128,7 +131,7 @@ export function FindJobs(): JSX.Element {
                 key={job.id}
                 job={job}
                 isSaved={savedJobIds.has(job.id)}
-                isSaving={savingJobId === job.id}
+                isSaving={savingJobId === job.id || Boolean(user?.isDemo)}
                 onToggleSave={() => void handleToggleSave(job.id)}
               />
             ))}

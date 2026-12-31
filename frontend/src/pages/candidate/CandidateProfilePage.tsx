@@ -18,6 +18,7 @@ import { useResumes } from "../../hooks/useResumes.js";
 import { candidateService } from "../../services/candidateService.js";
 import { ResumeAnalysisSection } from "../../components/candidate/ResumeAnalysisSection.js";
 import { useToast } from "../../context/ToastContext.js";
+import { useAuth } from "../../context/AuthContext.js";
 import type { ApiResponse } from "../../types/index.js";
 
 const profileSchema = z.object({
@@ -43,6 +44,7 @@ function isApiResponse(value: unknown): value is ApiResponse {
 }
 
 export function CandidateProfilePage(): JSX.Element {
+  const { user } = useAuth();
   const { data: profile, isLoading, error, refetch } = useCandidateProfile();
   const { resumes, isLoading: resumesLoading } = useResumes();
   const { showToast } = useToast();
@@ -247,8 +249,13 @@ export function CandidateProfilePage(): JSX.Element {
         </Card>
 
         <div className="flex justify-end">
-          <Button type="submit" isLoading={isSubmitting} disabled={!isDirty}>
-            Save changes
+          <Button
+            type="submit"
+            isLoading={isSubmitting}
+            disabled={!isDirty || Boolean(user?.isDemo)}
+            title={user?.isDemo ? "Disabled in read-only demo" : undefined}
+          >
+            {user?.isDemo ? "Save changes (Read-only demo)" : "Save changes"}
           </Button>
         </div>
       </form>

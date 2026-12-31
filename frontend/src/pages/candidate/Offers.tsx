@@ -14,6 +14,7 @@ import { useAsync } from "../../hooks/useAsync.js";
 import { offerService } from "../../services/offerService.js";
 import { applicationService } from "../../services/applicationService.js";
 import { useToast } from "../../context/ToastContext.js";
+import { useAuth } from "../../context/AuthContext.js";
 import { formatDate } from "../../lib/format.js";
 import type { ApiResponse, Application, Offer, PaginatedResult } from "../../types/index.js";
 
@@ -22,6 +23,7 @@ function isApiResponse(value: unknown): value is ApiResponse {
 }
 
 export function Offers(): JSX.Element {
+  const { user } = useAuth();
   const { showToast } = useToast();
   const [reloadToken, setReloadToken] = useState(0);
   const [pendingAction, setPendingAction] = useState<{
@@ -138,6 +140,8 @@ export function Offers(): JSX.Element {
                     <div className="flex shrink-0 items-center gap-2">
                       <Button
                         size="sm"
+                        disabled={Boolean(user?.isDemo)}
+                        title={user?.isDemo ? "Disabled in read-only demo" : undefined}
                         onClick={() => setPendingAction({ offer, action: "accept" })}
                       >
                         <Check className="h-4 w-4" />
@@ -146,6 +150,8 @@ export function Offers(): JSX.Element {
                       <Button
                         size="sm"
                         variant="outline"
+                        disabled={Boolean(user?.isDemo)}
+                        title={user?.isDemo ? "Disabled in read-only demo" : undefined}
                         onClick={() => setPendingAction({ offer, action: "reject" })}
                       >
                         <X className="h-4 w-4" />

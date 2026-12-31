@@ -219,7 +219,7 @@ export function Analytics(): JSX.Element {
                 </div>
               )}
               <p className="mt-2 text-xs text-navy-400">
-                Based on applications loaded for {selectedJobId ? "this job" : "your jobs"} (up to 50 per job).
+                Calculated from your complete application history for {selectedJobId ? "this job" : "your jobs"}.
               </p>
             </ContentCard>
           </div>
