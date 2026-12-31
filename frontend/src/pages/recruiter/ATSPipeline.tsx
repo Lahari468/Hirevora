@@ -19,6 +19,7 @@ import { useRecruiterJobs } from "../../hooks/useRecruiterJobs.js";
 import { useJobPipeline } from "../../hooks/useJobPipeline.js";
 import { useApplicationIndicators } from "../../hooks/useApplicationIndicators.js";
 import { applicationService } from "../../services/applicationService.js";
+import { useAuth } from "../../context/AuthContext.js";
 import { useToast } from "../../context/ToastContext.js";
 import { cn } from "../../lib/cn.js";
 import { APPLICATION_STATUS_TRANSITIONS } from "../../types/index.js";
@@ -61,6 +62,8 @@ interface DragState {
 }
 
 export function ATSPipeline(): JSX.Element {
+  const { user } = useAuth();
+  const isDemo = Boolean(user?.isDemo);
   const { showToast } = useToast();
   const { jobs, isLoading: jobsLoading } = useRecruiterJobs({ page: 1, limit: 50, sort: "newest" });
   const [selectedJobId, setSelectedJobId] = useState<string>("");
@@ -158,6 +161,10 @@ export function ATSPipeline(): JSX.Element {
     fromStatus: ApplicationStatus,
     toStatus: ApplicationStatus
   ): void => {
+    if (isDemo) {
+      showToast("Pipeline stage updates are disabled in read-only demo mode.", "info");
+      return;
+    }
     if (fromStatus === toStatus) return;
     if (!APPLICATION_STATUS_TRANSITIONS[fromStatus].includes(toStatus)) {
       showToast(`Cannot move an application from ${fromStatus} to ${toStatus}.`, "error");
@@ -289,7 +296,7 @@ export function ATSPipeline(): JSX.Element {
                     application={app}
                     interview={interviewByApplicationId.get(app.id)}
                     offer={offerByApplicationId.get(app.id)}
-                    allowedTransitions={APPLICATION_STATUS_TRANSITIONS[app.status]}
+                    allowedTransitions={isDemo ? [] : APPLICATION_STATUS_TRANSITIONS[app.status]}
                     isUpdating={updatingIds.has(app.id)}
                     onOpen={() => setQuickViewApplicationId(app.id)}
                     onRequestMove={(toStatus) => requestMove(app, app.status, toStatus)}
@@ -347,11 +354,15 @@ export function ATSPipeline(): JSX.Element {
                           application={app}
                           interview={interviewByApplicationId.get(app.id)}
                           offer={offerByApplicationId.get(app.id)}
-                          allowedTransitions={APPLICATION_STATUS_TRANSITIONS[app.status]}
+                          allowedTransitions={isDemo ? [] : APPLICATION_STATUS_TRANSITIONS[app.status]}
                           isUpdating={updatingIds.has(app.id)}
                           onOpen={() => setQuickViewApplicationId(app.id)}
                           onRequestMove={(toStatus) => requestMove(app, app.status, toStatus)}
                           onDragStart={(e) => {
+                            if (isDemo) {
+                              e.preventDefault();
+                              return;
+                            }
                             e.dataTransfer.effectAllowed = "move";
                             setDragState({ applicationId: app.id, fromStatus: app.status });
                           }}

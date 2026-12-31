@@ -18,6 +18,7 @@ import { RecommendedCandidatesSection } from "../../components/recruiter/Recomme
 import { useRecruiterJobDetails } from "../../hooks/useRecruiterJobDetails.js";
 import { useJobApplications } from "../../hooks/useJobApplications.js";
 import { jobService } from "../../services/jobService.js";
+import { useAuth } from "../../context/AuthContext.js";
 import { useToast } from "../../context/ToastContext.js";
 import {
   formatDate,
@@ -32,6 +33,8 @@ function isApiResponse(value: unknown): value is ApiResponse {
 }
 
 export function JobDetails(): JSX.Element {
+  const { user } = useAuth();
+  const isDemo = Boolean(user?.isDemo);
   const { jobId } = useParams<{ jobId: string }>();
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -127,16 +130,35 @@ export function JobDetails(): JSX.Element {
             <StatusBadge status={job.status} />
             {job.status === "DRAFT" && (
               <>
-                <Link to={`/recruiter/jobs/${job.id}/edit`}>
-                  <Button variant="outline" size="sm">
+                {isDemo ? (
+                  <Button variant="outline" size="sm" disabled title="Read-only in demo">
                     <Pencil className="h-4 w-4" />
                     Edit
                   </Button>
-                </Link>
-                <Button size="sm" isLoading={isActionLoading} onClick={() => void runAction(() => jobService.publish(job.id), "Job published")}>
+                ) : (
+                  <Link to={`/recruiter/jobs/${job.id}/edit`}>
+                    <Button variant="outline" size="sm">
+                      <Pencil className="h-4 w-4" />
+                      Edit
+                    </Button>
+                  </Link>
+                )}
+                <Button
+                  size="sm"
+                  isLoading={isActionLoading}
+                  disabled={isDemo}
+                  title={isDemo ? "Read-only in demo" : undefined}
+                  onClick={() => void runAction(() => jobService.publish(job.id), "Job published")}
+                >
                   Publish
                 </Button>
-                <Button variant="ghost" size="sm" onClick={() => setIsDeleteOpen(true)}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={isDemo}
+                  title={isDemo ? "Read-only in demo" : undefined}
+                  onClick={() => setIsDeleteOpen(true)}
+                >
                   <Trash2 className="h-4 w-4 text-danger-600" />
                 </Button>
               </>
@@ -146,6 +168,8 @@ export function JobDetails(): JSX.Element {
                 variant="outline"
                 size="sm"
                 isLoading={isActionLoading}
+                disabled={isDemo}
+                title={isDemo ? "Read-only in demo" : undefined}
                 onClick={() => void runAction(() => jobService.close(job.id), "Job closed")}
               >
                 Close job

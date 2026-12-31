@@ -11,6 +11,7 @@ import { LoadingSpinner } from "../ui/LoadingSpinner.js";
 import { EmptyState } from "../ui/EmptyState.js";
 import { ErrorState } from "../ui/ErrorState.js";
 import { resumeService } from "../../services/resumeService.js";
+import { useAuth } from "../../context/AuthContext.js";
 import { useToast } from "../../context/ToastContext.js";
 import { formatDateTime } from "../../lib/format.js";
 import type {
@@ -59,6 +60,8 @@ export function ResumeAnalysisSection({
   resumes,
   resumesLoading = false,
 }: ResumeAnalysisSectionProps): JSX.Element {
+  const { user } = useAuth();
+  const isDemo = Boolean(user?.isDemo);
   const { showToast } = useToast();
   const [selectedResumeId, setSelectedResumeId] = useState("");
   const [analysis, setAnalysis] = useState<ResumeAnalysis | null>(null);
@@ -240,13 +243,16 @@ export function ResumeAnalysisSection({
               <Button
                 onClick={() => void handleAnalyze()}
                 isLoading={isAnalyzing}
-                disabled={!selectedResumeId || isLoading || isAnalyzing}
+                disabled={isDemo || !selectedResumeId || isLoading || isAnalyzing}
+                title={isDemo ? "Read-only in demo" : undefined}
               >
                 <Sparkles className="h-4 w-4" />
                 {isAnalyzing
                   ? "Analyzing resume..."
                   : analysis?.status === "COMPLETED"
                   ? "Re-analyze resume"
+                  : isDemo
+                  ? "Analyze (demo read-only)"
                   : "Analyze resume"}
               </Button>
             </div>
@@ -311,6 +317,8 @@ export function ResumeAnalysisSection({
                         <Button
                           size="sm"
                           isLoading={isSavingEdits}
+                          disabled={isDemo}
+                          title={isDemo ? "Read-only in demo" : undefined}
                           onClick={() => void handleSaveEdits()}
                         >
                           Save edits
@@ -320,6 +328,8 @@ export function ResumeAnalysisSection({
                       <Button
                         size="sm"
                         variant="outline"
+                        disabled={isDemo}
+                        title={isDemo ? "Read-only in demo" : undefined}
                         onClick={() => {
                           setDraft(analysis?.parsedData ?? null);
                           setIsEditing(true);
@@ -332,7 +342,8 @@ export function ResumeAnalysisSection({
                     <Button
                       size="sm"
                       isLoading={isConfirming}
-                      disabled={isEditing}
+                      disabled={isDemo || isEditing}
+                      title={isDemo ? "Read-only in demo" : undefined}
                       onClick={() => void handleConfirmSkills()}
                     >
                       <Check className="h-4 w-4" />

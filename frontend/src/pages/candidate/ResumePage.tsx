@@ -8,6 +8,7 @@ import { LoadingSpinner } from "../../components/ui/LoadingSpinner.js";
 import { ErrorState } from "../../components/ui/ErrorState.js";
 import { EmptyState } from "../../components/ui/EmptyState.js";
 import { useResumes } from "../../hooks/useResumes.js";
+import { useAuth } from "../../context/AuthContext.js";
 import { useToast } from "../../context/ToastContext.js";
 import { formatDate } from "../../lib/format.js";
 import { openAuthenticatedFile } from "../../lib/fileAccess.js";
@@ -23,6 +24,8 @@ function isApiResponse(value: unknown): value is ApiResponse {
 }
 
 export function ResumePage(): JSX.Element {
+  const { user } = useAuth();
+  const isDemo = Boolean(user?.isDemo);
   const { resumes, isLoading, isUploading, error, refetch, upload, remove } = useResumes();
   const { showToast } = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -86,9 +89,14 @@ export function ResumePage(): JSX.Element {
               className="hidden"
               onChange={(e) => void handleFileChange(e)}
             />
-            <Button onClick={() => inputRef.current?.click()} isLoading={isUploading}>
+            <Button
+              onClick={() => inputRef.current?.click()}
+              isLoading={isUploading}
+              disabled={isDemo}
+              title={isDemo ? "Read-only in demo" : undefined}
+            >
               <Upload className="h-4 w-4" />
-              Upload resume
+              {isDemo ? "Upload (demo read-only)" : "Upload resume"}
             </Button>
           </>
         }
@@ -140,9 +148,10 @@ export function ResumePage(): JSX.Element {
                   <button
                     type="button"
                     onClick={() => void handleRemove(resume.id)}
-                    disabled={removingId === resume.id}
+                    disabled={isDemo || removingId === resume.id}
+                    title={isDemo ? "Read-only in demo" : undefined}
                     aria-label={`Delete ${resume.fileName}`}
-                    className="focus-ring rounded-md p-2 text-navy-400 hover:bg-danger-50 hover:text-danger-600 disabled:opacity-50"
+                    className="focus-ring rounded-md p-2 text-navy-400 hover:bg-danger-50 hover:text-danger-600 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>

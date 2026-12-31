@@ -17,6 +17,7 @@ import { useRecruiterApplicationsIndex } from "../../hooks/useRecruiterApplicati
 import { applicationService } from "../../services/applicationService.js";
 import { messageService } from "../../services/messageService.js";
 import { resumeService } from "../../services/resumeService.js";
+import { useAuth } from "../../context/AuthContext.js";
 import { useToast } from "../../context/ToastContext.js";
 import { formatDate, formatDateTime } from "../../lib/format.js";
 import { openAuthenticatedFile } from "../../lib/fileAccess.js";
@@ -28,6 +29,8 @@ function isApiResponse(value: unknown): value is ApiResponse {
 }
 
 export function ApplicationDetails(): JSX.Element {
+  const { user } = useAuth();
+  const isDemo = Boolean(user?.isDemo);
   const { applicationId } = useParams<{ applicationId: string }>();
   const { showToast } = useToast();
   const { data: application, isLoading, error, refetch } = useRecruiterApplicationDetails(applicationId);
@@ -232,10 +235,11 @@ export function ApplicationDetails(): JSX.Element {
                   size="sm"
                   onClick={() => void handleSendMessage()}
                   isLoading={isSendingMessage}
-                  disabled={!messageDraft.trim()}
+                  disabled={isDemo || !messageDraft.trim()}
+                  title={isDemo ? "Read-only in demo" : undefined}
                 >
                   <Send className="h-4 w-4" />
-                  Send message
+                  {isDemo ? "Messaging (demo read-only)" : "Send message"}
                 </Button>
               </div>
             </CardContent>
@@ -304,8 +308,13 @@ export function ApplicationDetails(): JSX.Element {
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
                   />
-                  <Button onClick={() => void handleUpdateStatus()} isLoading={isUpdatingStatus} disabled={!nextStatus}>
-                    Update status
+                  <Button
+                    onClick={() => void handleUpdateStatus()}
+                    isLoading={isUpdatingStatus}
+                    disabled={isDemo || !nextStatus}
+                    title={isDemo ? "Read-only in demo" : undefined}
+                  >
+                    {isDemo ? "Update status (demo read-only)" : "Update status"}
                   </Button>
                 </>
               )}
@@ -315,11 +324,21 @@ export function ApplicationDetails(): JSX.Element {
           <Card>
             <CardHeader title="Actions" />
             <CardContent className="flex flex-col gap-2">
-              <Button variant="outline" onClick={() => setIsInterviewModalOpen(true)}>
-                Schedule interview
+              <Button
+                variant="outline"
+                disabled={isDemo}
+                title={isDemo ? "Read-only in demo" : undefined}
+                onClick={() => setIsInterviewModalOpen(true)}
+              >
+                {isDemo ? "Schedule interview (demo read-only)" : "Schedule interview"}
               </Button>
-              <Button variant="outline" onClick={() => setIsOfferModalOpen(true)}>
-                Create offer
+              <Button
+                variant="outline"
+                disabled={isDemo}
+                title={isDemo ? "Read-only in demo" : undefined}
+                onClick={() => setIsOfferModalOpen(true)}
+              >
+                {isDemo ? "Create offer (demo read-only)" : "Create offer"}
               </Button>
             </CardContent>
           </Card>

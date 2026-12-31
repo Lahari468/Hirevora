@@ -13,6 +13,10 @@ vi.mock("../../context/ToastContext.js", () => ({
   useToast: () => ({ showToast: mockShowToast }),
 }));
 
+vi.mock("../../context/AuthContext.js", () => ({
+  useAuth: () => ({ user: { isDemo: false } }),
+}));
+
 vi.mock("../../services/resumeService.js", () => ({
   resumeService: {
     getAnalysis: (id: string) => mockGetAnalysis(id),
