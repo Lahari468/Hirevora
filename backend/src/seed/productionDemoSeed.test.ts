@@ -58,7 +58,7 @@ function createSeedClient(initialRows: Record<string, Array<Record<string, any>>
   const names = [
     "company", "user", "candidateProfile", "recruiterProfile", "skill", "candidateSkill",
     "job", "jobSkill", "application", "applicationStatusHistory", "savedJob", "interview",
-    "offer", "notification", "conversation", "message", "auditLog",
+    "offer", "notification", "conversation", "message", "resume", "auditLog",
   ];
   const tx: Record<string, any> = Object.fromEntries(names.map((name) => [name, delegate(name)]));
   tx.$queryRaw = vi.fn(async () => []);
@@ -108,8 +108,15 @@ describe("production demo seed safeguards", () => {
     };
     const { client, records } = createSeedClient({ user: [realUser], application: [realApplication] });
 
-    const first = await runProductionDemoSeed(client as unknown as PrismaClient, baseOptions);
-    const second = await runProductionDemoSeed(client as unknown as PrismaClient, baseOptions);
+    const saveResumeFile = vi.fn(async (id: string) => `s3://resumes/${id}.pdf`);
+    const first = await runProductionDemoSeed(client as unknown as PrismaClient, {
+      ...baseOptions,
+      saveResumeFile,
+    });
+    const second = await runProductionDemoSeed(client as unknown as PrismaClient, {
+      ...baseOptions,
+      saveResumeFile,
+    });
 
     expect(first.created.users).toBeGreaterThan(0);
     expect(first.created.companies).toBe(9);
@@ -117,8 +124,12 @@ describe("production demo seed safeguards", () => {
     expect(first.created.applications).toBe(84);
     expect(first.created.conversations).toBeGreaterThan(0);
     expect(first.created.messages).toBeGreaterThan(0);
+    expect(first.created.resumes).toBe(1);
+    expect(saveResumeFile).toHaveBeenCalledTimes(1);
     expect(second.created.users).toBe(0);
     expect(second.created.applications).toBe(0);
+    expect(second.created.resumes).toBe(0);
+    expect(second.existing.resumes).toBe(1);
     expect(second.existing.applications).toBe(84);
     expect(records.get("user")?.find((row) => row.id === realUser.id)).toEqual(realUser);
     expect(records.get("application")?.find((row) => row.id === realApplication.id)).toEqual(realApplication);

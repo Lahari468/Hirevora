@@ -9,6 +9,16 @@ import {
   formatDemoJobDescription,
   getCandidateProfileExtras,
 } from "./demoSeed.js";
+import {
+  PRIMARY_DEMO_CANDIDATE_RESUME_LINES,
+  buildDemoResumePdfBuffer,
+} from "./demoResumePdf.js";
+
+export type ResumeStorageSaver = (
+  resumeId: string,
+  buffer: Buffer,
+  fileName: string
+) => Promise<string>;
 
 export interface ProductionDemoSeedOptions {
   nodeEnv?: string;
@@ -16,6 +26,7 @@ export interface ProductionDemoSeedOptions {
   confirmation?: boolean;
   namespace?: string;
   password?: string;
+  saveResumeFile?: ResumeStorageSaver;
 }
 
 export interface ProductionDemoSeedSummary {
@@ -389,6 +400,14 @@ export async function runProductionDemoSeed(
       "application",
       namespace
     );
+    if (applicationCounts.existing > 0) {
+      for (const app of applicationRows) {
+        await tx.application.updateMany({
+          where: { id: app.id, demoNamespace: namespace },
+          data: { coverLetter: app.coverLetter },
+        });
+      }
+    }
     addCount(summary, "applications", applicationCounts);
 
     const historyRows = applicationRows.flatMap((application, index) => {
@@ -477,6 +496,14 @@ export async function runProductionDemoSeed(
       };
     });
     const offerCounts = await tx.offer.createMany({ data: offerRows, skipDuplicates: true });
+    if (offerRows.length - offerCounts.count > 0) {
+      for (const offer of offerRows) {
+        await tx.offer.updateMany({
+          where: { id: offer.id, application: { demoNamespace: namespace } },
+          data: { notes: offer.notes },
+        });
+      }
+    }
     summary.created.offers = offerCounts.count;
     summary.existing.offers = offerRows.length - offerCounts.count;
 
@@ -489,6 +516,14 @@ export async function runProductionDemoSeed(
       isRead: index % 2 === 0,
     }));
     const notificationCounts = await tx.notification.createMany({ data: notificationRows, skipDuplicates: true });
+    if (notificationRows.length - notificationCounts.count > 0) {
+      for (const notif of notificationRows) {
+        await tx.notification.updateMany({
+          where: { id: notif.id, user: { demoNamespace: namespace } },
+          data: { title: notif.title, message: notif.message },
+        });
+      }
+    }
     summary.created.notifications = notificationCounts.count;
     summary.existing.notifications = notificationRows.length - notificationCounts.count;
 
@@ -528,8 +563,54 @@ export async function runProductionDemoSeed(
       ];
     });
     const messageCounts = await tx.message.createMany({ data: messageRows, skipDuplicates: true });
+    if (messageRows.length - messageCounts.count > 0) {
+      for (const msg of messageRows) {
+        await tx.message.updateMany({
+          where: { id: msg.id, sender: { demoNamespace: namespace } },
+          data: { content: msg.content },
+        });
+      }
+    }
     summary.created.messages = messageCounts.count;
     summary.existing.messages = messageRows.length - messageCounts.count;
+
+    // Optional synthetic PDF resume for the primary demo candidate (stored via private StorageProvider; no fabricated ResumeAnalysis)
+    let resumeSaver = options.saveResumeFile;
+    if (!resumeSaver && process.env.STORAGE_PROVIDER === "s3") {
+      const { saveResumeFile } = await import("../utils/fileStorage.js");
+      resumeSaver = saveResumeFile;
+    }
+
+    const primaryResumeId = deterministicDemoId(namespace, "resume", "1");
+    const primaryResumeFileName = "Aarav_Mehta_Resume.pdf";
+    const existingResumes = await tx.resume.findMany({
+      where: { id: { in: [primaryResumeId] } },
+      select: { id: true, fileUrl: true },
+    });
+    if (existingResumes.length > 0) {
+      summary.created.resumes = 0;
+      summary.existing.resumes = 1;
+    } else if (resumeSaver) {
+      const pdfBuffer = buildDemoResumePdfBuffer(PRIMARY_DEMO_CANDIDATE_RESUME_LINES);
+      const fileUrl = await resumeSaver(primaryResumeId, pdfBuffer, primaryResumeFileName);
+      await tx.resume.createMany({
+        data: [
+          {
+            id: primaryResumeId,
+            candidateId: candidateProfiles[0].id,
+            fileName: primaryResumeFileName,
+            fileUrl,
+            cloudinaryPublicId: null,
+          },
+        ],
+        skipDuplicates: true,
+      });
+      summary.created.resumes = 1;
+      summary.existing.resumes = 0;
+    } else {
+      summary.created.resumes = 0;
+      summary.existing.resumes = 0;
+    }
 
     const auditRows = openJobs.slice(0, 10).map((job, index) => ({
       id: deterministicDemoId(namespace, "audit-log", String(index + 1)),
