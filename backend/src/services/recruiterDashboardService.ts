@@ -175,7 +175,7 @@ async function getRecentApplications(
         },
       },
     },
-    orderBy: { updatedAt: "desc" as const },
+    orderBy: [{ appliedAt: "desc" as const }, { updatedAt: "desc" as const }],
     take: limit,
   });
 

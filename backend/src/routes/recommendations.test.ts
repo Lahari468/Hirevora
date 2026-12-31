@@ -20,6 +20,8 @@ vi.mock("../services/embeddingService.js", () => ({
 
 import { prisma } from "../utils/prismaClient.js";
 import {
+  ensureCandidateEmbedding,
+  ensureJobEmbedding,
   getCandidateCosineSimilaritiesForJob,
   getJobCosineSimilaritiesForCandidate,
 } from "../services/embeddingService.js";
@@ -204,6 +206,58 @@ describe("Phase 30 — Recommendation APIs", () => {
       expect(item.candidate).not.toHaveProperty("phone");
       expect(item.candidate).not.toHaveProperty("extractedText");
       expect(item.matchedSkills).toEqual(["TypeScript"]);
+    });
+
+    it("supports read-only demo sessions with skill and experience matching without writing embeddings", async () => {
+      mockFn(prisma.candidateProfile.findUnique).mockResolvedValueOnce({
+        id: CAND_PROFILE,
+        userId: CAND_USER,
+        headline: "Full Stack Engineer",
+        bio: "React & Node",
+        location: "Remote",
+        experienceYears: 3,
+        education: "B.Tech",
+        skills: [{ skill: { name: "TypeScript" } }, { skill: { name: "React" } }],
+        resumes: [],
+        applications: [],
+        savedJobs: [],
+      });
+
+      mockFn(prisma.job.findMany).mockResolvedValueOnce([
+        {
+          id: JOB_ID,
+          title: "React Engineer",
+          description: "Frontend role",
+          location: "Remote",
+          employmentType: "FULL_TIME",
+          experienceMin: 2,
+          experienceMax: 5,
+          salaryMin: null,
+          salaryMax: null,
+          createdAt: new Date("2026-10-01T00:00:00Z"),
+          company: { id: "c1", name: "Cobalt", location: "Remote", logoUrl: null },
+          skills: [{ isRequired: true, skill: { name: "React" } }],
+        },
+      ]);
+
+      mockFn(getJobCosineSimilaritiesForCandidate).mockResolvedValueOnce(new Map());
+
+      const demoCandidateToken = generateAccessToken(
+        CAND_USER,
+        "CANDIDATE",
+        "hirevora-public-demo-v1"
+      );
+      const res = await request(app)
+        .get("/api/candidates/me/recommended-jobs")
+        .set("Authorization", `Bearer ${demoCandidateToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.items).toHaveLength(1);
+      expect(res.body.data.items[0].breakdown.skillOverlap.available).toBe(true);
+      expect(res.body.data.items[0].breakdown.experienceFit.available).toBe(true);
+      expect(res.body.data.items[0].breakdown.semanticSimilarity.available).toBe(false);
+      expect(ensureCandidateEmbedding).not.toHaveBeenCalled();
+      expect(ensureJobEmbedding).not.toHaveBeenCalled();
     });
   });
 });

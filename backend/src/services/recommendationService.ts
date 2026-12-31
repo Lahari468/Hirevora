@@ -77,9 +77,14 @@ function compareMatchItems<
   return b.dataCompleteness.availableComponents - a.dataCompleteness.availableComponents;
 }
 
+export interface RecommendationServiceOptions {
+  readOnly?: boolean;
+}
+
 export async function getRecommendedJobsForCandidate(
   userId: string,
-  query: RecommendationQuery
+  query: RecommendationQuery,
+  options: RecommendationServiceOptions = {}
 ): Promise<{
   items: RecommendedJobItem[];
   pagination: {
@@ -150,38 +155,41 @@ export async function getRecommendedJobsForCandidate(
     };
   }
 
-  // Sync candidate embedding (cached if unchanged; graceful fallback if unavailable)
-  const candSync = await ensureCandidateEmbedding({
-    candidateId: candidate.id,
-    headline: candidate.headline,
-    bio: candidate.bio,
-    location: candidate.location,
-    experienceYears: candidate.experienceYears,
-    education: candidate.education,
-    confirmedSkills,
-    parsedResumeData,
-  });
+  // Sync candidate & job embeddings only outside read-only demo sessions
+  let canQuerySimilarity = Boolean(options.readOnly);
+  if (!options.readOnly) {
+    const candSync = await ensureCandidateEmbedding({
+      candidateId: candidate.id,
+      headline: candidate.headline,
+      bio: candidate.bio,
+      location: candidate.location,
+      experienceYears: candidate.experienceYears,
+      education: candidate.education,
+      confirmedSkills,
+      parsedResumeData,
+    });
 
-  // Sync job embeddings when candidate embedding is available
-  if (candSync.status === "ready" || candSync.status === "cached") {
-    for (const job of openJobs) {
-      const { requiredSkills, preferredSkills } = splitJobSkills(job.skills);
-      await ensureJobEmbedding({
-        jobId: job.id,
-        title: job.title,
-        description: job.description,
-        location: job.location,
-        employmentType: job.employmentType,
-        experienceMin: job.experienceMin,
-        experienceMax: job.experienceMax,
-        requiredSkills,
-        preferredSkills,
-      });
+    if (candSync.status === "ready" || candSync.status === "cached") {
+      canQuerySimilarity = true;
+      for (const job of openJobs) {
+        const { requiredSkills, preferredSkills } = splitJobSkills(job.skills);
+        await ensureJobEmbedding({
+          jobId: job.id,
+          title: job.title,
+          description: job.description,
+          location: job.location,
+          employmentType: job.employmentType,
+          experienceMin: job.experienceMin,
+          experienceMax: job.experienceMax,
+          requiredSkills,
+          preferredSkills,
+        });
+      }
     }
   }
 
   let similarityMap = new Map<string, number>();
-  if (candSync.status === "ready" || candSync.status === "cached") {
+  if (canQuerySimilarity) {
     try {
       similarityMap = await getJobCosineSimilaritiesForCandidate(
         candidate.id,
@@ -250,7 +258,8 @@ export async function getRecommendedJobsForCandidate(
 export async function getRecommendedCandidatesForJob(
   jobId: string,
   recruiterUserId: string,
-  query: RecommendationQuery
+  query: RecommendationQuery,
+  options: RecommendationServiceOptions = {}
 ): Promise<{
   job: { id: string; title: string; status: string };
   items: RecommendedCandidateItem[];
@@ -324,38 +333,42 @@ export async function getRecommendedCandidatesForJob(
 
   const { requiredSkills, preferredSkills } = splitJobSkills(job.skills);
 
-  const jobSync = await ensureJobEmbedding({
-    jobId: job.id,
-    title: job.title,
-    description: job.description,
-    location: job.location,
-    employmentType: job.employmentType,
-    experienceMin: job.experienceMin,
-    experienceMax: job.experienceMax,
-    requiredSkills,
-    preferredSkills,
-  });
+  let canQuerySimilarity = Boolean(options.readOnly);
+  if (!options.readOnly) {
+    const jobSync = await ensureJobEmbedding({
+      jobId: job.id,
+      title: job.title,
+      description: job.description,
+      location: job.location,
+      employmentType: job.employmentType,
+      experienceMin: job.experienceMin,
+      experienceMax: job.experienceMax,
+      requiredSkills,
+      preferredSkills,
+    });
 
-  if (jobSync.status === "ready" || jobSync.status === "cached") {
-    for (const app of applications) {
-      const c = app.candidate;
-      const latestAnalysis = c.resumes[0]?.analysis;
-      await ensureCandidateEmbedding({
-        candidateId: c.id,
-        headline: c.headline,
-        bio: c.bio,
-        location: c.location,
-        experienceYears: c.experienceYears,
-        education: c.education,
-        confirmedSkills: c.skills.map((s) => s.skill.name),
-        parsedResumeData:
-          latestAnalysis?.status === "COMPLETED" ? latestAnalysis.parsedData : null,
-      });
+    if (jobSync.status === "ready" || jobSync.status === "cached") {
+      canQuerySimilarity = true;
+      for (const app of applications) {
+        const c = app.candidate;
+        const latestAnalysis = c.resumes[0]?.analysis;
+        await ensureCandidateEmbedding({
+          candidateId: c.id,
+          headline: c.headline,
+          bio: c.bio,
+          location: c.location,
+          experienceYears: c.experienceYears,
+          education: c.education,
+          confirmedSkills: c.skills.map((s) => s.skill.name),
+          parsedResumeData:
+            latestAnalysis?.status === "COMPLETED" ? latestAnalysis.parsedData : null,
+        });
+      }
     }
   }
 
   let similarityMap = new Map<string, number>();
-  if (jobSync.status === "ready" || jobSync.status === "cached") {
+  if (canQuerySimilarity) {
     try {
       similarityMap = await getCandidateCosineSimilaritiesForJob(
         job.id,

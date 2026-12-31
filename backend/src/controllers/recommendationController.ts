@@ -17,19 +17,11 @@ export const getRecommendedJobs: AsyncController = async (req, res) => {
     return;
   }
 
-  // Candidate recommendations currently refresh vector embeddings on GET.
-  if (req.user.demoNamespace) {
-    res.status(403).json({
-      success: false,
-      error: { code: "DEMO_READ_ONLY", message: "Recommendations are unavailable in read-only demo sessions." },
-    });
-    return;
-  }
-
   const query = recommendationQuerySchema.parse(req.query);
   const result = await recommendationService.getRecommendedJobsForCandidate(
     req.user.id,
-    query
+    query,
+    { readOnly: Boolean(req.user.demoNamespace) }
   );
 
   ok(res, "Recommended jobs retrieved", result);
@@ -44,22 +36,13 @@ export const getRecommendedCandidates: AsyncController = async (req, res) => {
     return;
   }
 
-  // Recommendation GETs may update vector embeddings as a cache side effect.
-  // Keep those writes out of public demo sessions.
-  if (req.user.demoNamespace) {
-    res.status(403).json({
-      success: false,
-      error: { code: "DEMO_READ_ONLY", message: "Recommendations are unavailable in read-only demo sessions." },
-    });
-    return;
-  }
-
   const { jobId } = jobIdParamSchema.parse(req.params);
   const query = recommendationQuerySchema.parse(req.query);
   const result = await recommendationService.getRecommendedCandidatesForJob(
     jobId,
     req.user.id,
-    query
+    query,
+    { readOnly: Boolean(req.user.demoNamespace) }
   );
 
   ok(res, "Recommended candidates retrieved", result);
