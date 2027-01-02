@@ -49,6 +49,59 @@ export interface RecommendedCandidateItem extends HybridMatchEvaluation {
   };
 }
 
+const EMBEDDING_SYNC_CONCURRENCY = 5;
+const MAX_INLINE_EMBEDDING_SYNC = 10;
+const INLINE_EMBEDDING_TIMEOUT_MS = 4000;
+
+export async function syncEmbeddingsBounded<T>(
+  items: T[],
+  task: (item: T) => Promise<unknown>,
+  options: {
+    concurrency?: number;
+    maxInline?: number;
+    timeoutMs?: number;
+  } = {}
+): Promise<void> {
+  if (items.length === 0) return;
+  const concurrency = options.concurrency ?? EMBEDDING_SYNC_CONCURRENCY;
+  const maxInline = options.maxInline ?? MAX_INLINE_EMBEDDING_SYNC;
+  const timeoutMs = options.timeoutMs ?? INLINE_EMBEDDING_TIMEOUT_MS;
+
+  const inlineItems = items.slice(0, maxInline);
+  const deferredItems = items.slice(maxInline);
+
+  const runBatch = async (batch: T[]): Promise<void> => {
+    let index = 0;
+    const workers = Array.from(
+      { length: Math.min(concurrency, batch.length) },
+      async () => {
+        while (index < batch.length) {
+          const current = batch[index++];
+          try {
+            await task(current);
+          } catch {
+            // Best-effort: skill + experience fallback handles missing embeddings
+          }
+        }
+      }
+    );
+    await Promise.all(workers);
+  };
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    runBatch(inlineItems),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, timeoutMs);
+    }),
+  ]);
+  if (timer) clearTimeout(timer);
+
+  if (deferredItems.length > 0 && process.env.NODE_ENV !== "test") {
+    void runBatch(deferredItems).catch(() => undefined);
+  }
+}
+
 function splitJobSkills(
   skills: Array<{ isRequired?: boolean; skill: { name: string } }>
 ): { requiredSkills: string[]; preferredSkills: string[] } {
@@ -171,9 +224,9 @@ export async function getRecommendedJobsForCandidate(
 
     if (candSync.status === "ready" || candSync.status === "cached") {
       canQuerySimilarity = true;
-      for (const job of openJobs) {
+      await syncEmbeddingsBounded(openJobs, (job) => {
         const { requiredSkills, preferredSkills } = splitJobSkills(job.skills);
-        await ensureJobEmbedding({
+        return ensureJobEmbedding({
           jobId: job.id,
           title: job.title,
           description: job.description,
@@ -184,7 +237,7 @@ export async function getRecommendedJobsForCandidate(
           requiredSkills,
           preferredSkills,
         });
-      }
+      });
     }
   }
 
@@ -349,10 +402,10 @@ export async function getRecommendedCandidatesForJob(
 
     if (jobSync.status === "ready" || jobSync.status === "cached") {
       canQuerySimilarity = true;
-      for (const app of applications) {
+      await syncEmbeddingsBounded(applications, (app) => {
         const c = app.candidate;
         const latestAnalysis = c.resumes[0]?.analysis;
-        await ensureCandidateEmbedding({
+        return ensureCandidateEmbedding({
           candidateId: c.id,
           headline: c.headline,
           bio: c.bio,
@@ -363,7 +416,7 @@ export async function getRecommendedCandidatesForJob(
           parsedResumeData:
             latestAnalysis?.status === "COMPLETED" ? latestAnalysis.parsedData : null,
         });
-      }
+      });
     }
   }
 

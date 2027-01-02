@@ -2,6 +2,7 @@ import { JobStatus, Prisma } from "@prisma/client";
 import { NotFoundError, ConflictError, ValidationError } from "../types/index.js";
 import { prisma } from "../utils/prismaClient.js";
 import { normalizeSkillList } from "../utils/skillNormalizer.js";
+import { ensureJobEmbedding } from "./embeddingService.js";
 import { syncJobDocumentSafely } from "./ragIngestionService.js";
 import type {
   CreateJobRequest,
@@ -564,6 +565,28 @@ export const publishJob = async (
   });
 
   await syncJobDocumentSafely(jobId);
+
+  try {
+    const requiredSkills = updated.skills
+      .filter((s) => s.isRequired !== false)
+      .map((s) => s.skill.name);
+    const preferredSkills = updated.skills
+      .filter((s) => s.isRequired === false)
+      .map((s) => s.skill.name);
+    await ensureJobEmbedding({
+      jobId: updated.id,
+      title: updated.title,
+      description: updated.description,
+      location: updated.location,
+      employmentType: updated.employmentType,
+      experienceMin: updated.experienceMin,
+      experienceMax: updated.experienceMax,
+      requiredSkills,
+      preferredSkills,
+    });
+  } catch {
+    // Non-blocking: recommendations fall back to skill + experience when embedding is unavailable
+  }
 
   return mapJobToListItem(updated);
 };
