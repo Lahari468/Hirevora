@@ -6,6 +6,7 @@ import { AppError } from "../types/index.js";
 import {
   getEmbeddingProvider,
   getResolvedEmbeddingConfig,
+  REQUIRED_VECTOR_DIMENSIONS,
 } from "./embeddingProvider.js";
 import { computeSourceHash, formatVectorLiteral } from "./embeddingService.js";
 
@@ -170,11 +171,14 @@ export async function syncDocumentChunks(
       }
 
       const result = await provider.embedText(`${input.title}\n\n${content}`);
-      if (result.vector.length !== 768 || result.dimensions !== 768) {
+      if (
+        result.vector.length !== REQUIRED_VECTOR_DIMENSIONS ||
+        result.dimensions !== REQUIRED_VECTOR_DIMENSIONS
+      ) {
         throw new AppError(
           502,
           "AI_INVALID_RESPONSE",
-          `Expected 768-dimensional embedding vector, got ${result.vector.length}`
+          `Expected ${REQUIRED_VECTOR_DIMENSIONS}-dimensional embedding vector, got ${result.vector.length}`
         );
       }
 

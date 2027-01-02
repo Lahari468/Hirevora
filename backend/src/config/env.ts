@@ -65,7 +65,14 @@ export const envSchema = z
     AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(20000),
     AI_EMBEDDING_PROVIDER: z.enum(["none", "openai", "gemini"]).optional(),
     AI_EMBEDDING_MODEL: z.string().optional(),
-    AI_EMBEDDING_DIMENSIONS: z.coerce.number().int().min(64).max(3072).default(768),
+    AI_EMBEDDING_DIMENSIONS: z.coerce
+      .number()
+      .int()
+      .default(768)
+      .refine((v) => v === 768, {
+        message:
+          "AI_EMBEDDING_DIMENSIONS must be 768 to match PostgreSQL vector(768) columns and HNSW indexes.",
+      }),
     ENABLE_PUBLIC_DEMO_ACCESS: optionalBooleanFromEnv.default(false),
     DEMO_DATA_NAMESPACE: z.string().regex(/^hirevora-public-demo-[a-z0-9-]{1,32}$/).optional(),
   })

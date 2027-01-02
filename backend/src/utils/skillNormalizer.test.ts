@@ -18,4 +18,19 @@ describe("skillNormalizer", () => {
 
     expect(result).toEqual(["React", "TypeScript", "CustomTool"]);
   });
+
+  it("normalizes expanded equivalent aliases without merging distinct technologies", () => {
+    expect(normalizeSkillName("vuejs")).toBe("Vue.js");
+    expect(normalizeSkillName("cicd")).toBe("CI/CD");
+    expect(normalizeSkillName("dotnet")).toBe(".NET");
+    expect(normalizeSkillName("kafka")).toBe("Apache Kafka");
+    expect(normalizeSkillName("genai")).toBe("Generative AI");
+
+    // Distinct technologies must stay separate
+    expect(normalizeSkillName("Java")).toBe("Java");
+    expect(normalizeSkillName("JavaScript")).toBe("JavaScript");
+    expect(normalizeSkillName("React")).toBe("React");
+    expect(normalizeSkillName("React Native")).toBe("React Native");
+    expect(normalizeSkillName("ASP.NET")).toBe("ASP.NET");
+  });
 });

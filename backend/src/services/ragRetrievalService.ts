@@ -6,7 +6,10 @@ import {
   NotFoundError,
   ValidationError,
 } from "../types/index.js";
-import { getEmbeddingProvider } from "./embeddingProvider.js";
+import {
+  getEmbeddingProvider,
+  REQUIRED_VECTOR_DIMENSIONS,
+} from "./embeddingProvider.js";
 import { formatVectorLiteral } from "./embeddingService.js";
 
 export interface RetrieveChunksInput {
@@ -29,7 +32,7 @@ export interface RetrievedRagChunk {
   metadata: Record<string, unknown>;
 }
 
-const EXPECTED_DIMENSIONS = 768;
+const EXPECTED_DIMENSIONS = REQUIRED_VECTOR_DIMENSIONS;
 const DEFAULT_TOP_K = 6;
 const DEFAULT_MIN_SIMILARITY = 0.3;
 

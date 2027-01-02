@@ -592,6 +592,9 @@ export function ResumeAnalysisSection({
                     <p className="text-xs font-semibold uppercase tracking-wide text-navy-500">
                       Confirmed Profile Skills ({analysis.savedSkills.length})
                     </p>
+                    <p className="mt-0.5 text-[11px] text-navy-400">
+                      Candidate-confirmed skills used for matching. Independent verification is tracked separately.
+                    </p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {analysis.savedSkills.map((skill) => (
                         <Badge

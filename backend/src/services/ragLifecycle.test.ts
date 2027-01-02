@@ -31,6 +31,7 @@ vi.mock("../utils/prismaClient.js", () => ({
 }));
 
 vi.mock("./embeddingProvider.js", () => ({
+  REQUIRED_VECTOR_DIMENSIONS: 768,
   getEmbeddingProvider: () => mockGetEmbeddingProvider(),
   getResolvedEmbeddingConfig: () => mockGetResolvedEmbeddingConfig(),
 }));

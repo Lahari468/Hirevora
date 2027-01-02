@@ -1,6 +1,9 @@
 import { env } from "../config/env.js";
 import { AppError } from "../types/index.js";
 
+/** Matches PostgreSQL vector(768) columns and HNSW indexes across embedding and RAG tables. */
+export const REQUIRED_VECTOR_DIMENSIONS = 768;
+
 export interface EmbeddingResult {
   vector: number[];
   model: string;
