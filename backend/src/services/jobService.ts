@@ -2,6 +2,7 @@ import { JobStatus, Prisma } from "@prisma/client";
 import { NotFoundError, ConflictError, ValidationError } from "../types/index.js";
 import { prisma } from "../utils/prismaClient.js";
 import { normalizeSkillList } from "../utils/skillNormalizer.js";
+import { syncJobDocumentSafely } from "./ragIngestionService.js";
 import type {
   CreateJobRequest,
   UpdateJobRequest,
@@ -528,6 +529,8 @@ export const updateJob = async (
     });
   });
 
+  await syncJobDocumentSafely(jobId);
+
   return mapJobToListItem(updated);
 };
 
@@ -559,6 +562,8 @@ export const publishJob = async (
     data: { status: "OPEN" as JobStatus },
     include: JOB_INCLUDE,
   });
+
+  await syncJobDocumentSafely(jobId);
 
   return mapJobToListItem(updated);
 };
@@ -592,6 +597,8 @@ export const closeJob = async (
     include: JOB_INCLUDE,
   });
 
+  await syncJobDocumentSafely(jobId);
+
   return mapJobToListItem(updated);
 };
 
@@ -621,6 +628,8 @@ export const deleteJob = async (
   await prisma.job.delete({
     where: { id: jobId },
   });
+
+  await syncJobDocumentSafely(jobId);
 };
 
 /**

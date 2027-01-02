@@ -278,11 +278,9 @@ export async function syncDocumentChunks(
   };
 }
 
-/**
- * Ingests a single OPEN job into RagDocumentChunk, or removes its stale chunks
- * if the job was deleted, closed, or reverted to DRAFT.
- */
-export async function syncJobDocument(jobId: string): Promise<SyncDocumentResult> {
+const jobSyncQueue = new Map<string, Promise<SyncDocumentResult>>();
+
+async function runSyncJobDocument(jobId: string): Promise<SyncDocumentResult> {
   const job = await prisma.job.findUnique({
     where: { id: jobId },
     include: {
@@ -343,6 +341,54 @@ export async function syncJobDocument(jobId: string): Promise<SyncDocumentResult
       status: job.status,
     },
   });
+}
+
+/**
+ * Ingests a single OPEN job into RagDocumentChunk, or removes its stale chunks
+ * if the job was deleted, closed, or reverted to DRAFT.
+ * Serializes concurrent syncs for the same jobId to avoid stale-overwrite races.
+ */
+export async function syncJobDocument(jobId: string): Promise<SyncDocumentResult> {
+  const previous = jobSyncQueue.get(jobId) ?? Promise.resolve(undefined as unknown as SyncDocumentResult);
+  const current = previous
+    .catch(() => undefined)
+    .then(() => runSyncJobDocument(jobId));
+
+  jobSyncQueue.set(jobId, current);
+  try {
+    return await current;
+  } finally {
+    if (jobSyncQueue.get(jobId) === current) {
+      jobSyncQueue.delete(jobId);
+    }
+  }
+}
+
+/**
+ * Best-effort lifecycle wrapper so job publish/update/close/delete operations
+ * never fail or roll back when the AI embedding provider is unavailable.
+ */
+export async function syncJobDocumentSafely(
+  jobId: string
+): Promise<SyncDocumentResult | null> {
+  try {
+    const result = await syncJobDocument(jobId);
+    if (result.status === "failed_preserved" && process.env.NODE_ENV !== "test") {
+      console.warn("[RagIngestion] Job RAG sync deferred; existing chunks preserved", {
+        jobId,
+        reason: result.reason ?? "unavailable",
+      });
+    }
+    return result;
+  } catch (error) {
+    if (process.env.NODE_ENV !== "test") {
+      console.warn("[RagIngestion] Unexpected error during job RAG sync", {
+        jobId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+    return null;
+  }
 }
 
 /**
