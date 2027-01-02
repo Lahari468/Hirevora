@@ -17,6 +17,7 @@ import { Button } from "../ui/Button.js";
 import { Badge } from "../ui/Badge.js";
 import { LoadingSpinner } from "../ui/LoadingSpinner.js";
 import { assistantService } from "../../services/assistantService.js";
+import { useAuth } from "../../context/AuthContext.js";
 import { cn } from "../../lib/cn.js";
 import type {
   ApiResponse,
@@ -77,6 +78,8 @@ export function AssistantChatPanel({
   initialContextLabel,
   initialPrompt,
 }: AssistantChatPanelProps): JSX.Element {
+  const { user } = useAuth();
+  const isDemo = Boolean(user?.isDemo);
   const [conversations, setConversations] = useState<AssistantConversationSummary[]>([]);
   const [isLoadingList, setIsLoadingList] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
@@ -325,9 +328,10 @@ export function AssistantChatPanel({
                   <button
                     type="button"
                     onClick={() => void handleDeleteConversation(conv.id)}
-                    disabled={deletingId === conv.id}
+                    disabled={isDemo || deletingId === conv.id}
+                    title={isDemo ? "Read-only in demo" : undefined}
                     aria-label={`Delete conversation ${conv.title}`}
-                    className="rounded p-1.5 text-navy-400 hover:bg-danger-50 hover:text-danger-600 disabled:opacity-50"
+                    className="rounded p-1.5 text-navy-400 hover:bg-danger-50 hover:text-danger-600 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -421,6 +425,19 @@ export function AssistantChatPanel({
           )}
         </div>
 
+        {/* Demo read-only notice */}
+        {isDemo && (
+          <div
+            role="note"
+            className="mx-4 mt-3 flex items-start gap-2.5 rounded-lg border border-warning-200 bg-warning-50 px-3.5 py-2.5 text-xs text-warning-800"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-600" />
+            <span>
+              AI Assistant chat is unavailable in read-only demo sessions because sending prompts and saving conversations are disabled for public demo accounts. Sign up for a free account to use the AI assistant.
+            </span>
+          </div>
+        )}
+
         {/* Messages area */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6">
           {isLoadingConversation ? (
@@ -443,9 +460,10 @@ export function AssistantChatPanel({
                   <button
                     key={prompt}
                     type="button"
-                    disabled={isSending}
+                    disabled={isDemo || isSending}
+                    title={isDemo ? "Read-only in demo" : undefined}
                     onClick={() => void submitMessage(prompt)}
-                    className="rounded-lg border border-surface-border bg-surface-subtle p-3 text-left text-sm text-navy-700 transition-colors hover:border-accent-300 hover:bg-accent-50/50 disabled:opacity-50"
+                    className="rounded-lg border border-surface-border bg-surface-subtle p-3 text-left text-sm text-navy-700 transition-colors hover:border-accent-300 hover:bg-accent-50/50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {prompt}
                   </button>
@@ -585,17 +603,22 @@ export function AssistantChatPanel({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Ask a question about jobs, skills, applications, or platform policies..."
+              placeholder={
+                isDemo
+                  ? "AI chat is unavailable in read-only demo sessions."
+                  : "Ask a question about jobs, skills, applications, or platform policies..."
+              }
               aria-label="Message assistant"
               rows={2}
               maxLength={2000}
-              disabled={isSending}
-              className="focus-ring flex-1 resize-none rounded-lg border border-surface-border bg-surface-subtle px-3 py-2 text-sm text-navy-900 placeholder:text-navy-400 disabled:opacity-60"
+              disabled={isDemo || isSending}
+              className="focus-ring flex-1 resize-none rounded-lg border border-surface-border bg-surface-subtle px-3 py-2 text-sm text-navy-900 placeholder:text-navy-400 disabled:cursor-not-allowed disabled:opacity-60"
             />
             <Button
               type="submit"
-              disabled={!input.trim() || isSending}
+              disabled={isDemo || !input.trim() || isSending}
               isLoading={isSending}
+              title={isDemo ? "Read-only in demo" : undefined}
               aria-label="Send message"
             >
               <Send className="h-4 w-4" />

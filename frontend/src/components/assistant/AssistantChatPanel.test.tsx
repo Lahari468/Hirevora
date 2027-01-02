@@ -8,6 +8,13 @@ const mockSendMessage = vi.fn();
 const mockListConversations = vi.fn();
 const mockGetConversation = vi.fn();
 const mockDeleteConversation = vi.fn();
+let mockIsDemo = false;
+
+vi.mock("../../context/AuthContext.js", () => ({
+  useAuth: () => ({
+    user: { id: "u-1", name: "Test User", role: "CANDIDATE", isDemo: mockIsDemo },
+  }),
+}));
 
 vi.mock("../../services/assistantService.js", () => ({
   assistantService: {
@@ -26,6 +33,7 @@ const SUGGESTIONS = [
 describe("AssistantChatPanel", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockIsDemo = false;
     mockListConversations.mockResolvedValue({
       success: true,
       message: "ok",
@@ -288,5 +296,21 @@ describe("AssistantChatPanel", () => {
 
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("Recovered answer.")).toBeInTheDocument();
+  });
+
+  it("shows read-only notice and disables chat mutations in demo sessions", async () => {
+    mockIsDemo = true;
+    render(
+      <MemoryRouter>
+        <AssistantChatPanel role="CANDIDATE" suggestions={SUGGESTIONS} />
+      </MemoryRouter>
+    );
+
+    expect(
+      await screen.findByText(/AI Assistant chat is unavailable in read-only demo sessions/i)
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Message assistant")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: SUGGESTIONS[0] })).toBeDisabled();
   });
 });
